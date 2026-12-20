@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+
+namespace GKQuestHelper
+{
+    /// <summary>Reads the live save and builds the lists the UI shows.</summary>
+    public class Snapshot
+    {
+        public int Day;
+        public int Red, Green, Blue;
+        public List<Entry> Quests = new List<Entry>();       // story quests + NPC tasks
+        public List<Entry> Heard = new List<Entry>();
+        public List<Entry> Research = new List<Entry>();     // available to buy now (affordable or not)
+        public List<Entry> Achievements = new List<Entry>(); // in progress
+        public List<Entry> DoNext = new List<Entry>();
+        public bool Ok;
+
+        public IEnumerable<Entry> All => Quests.Concat(Heard).Concat(Research).Concat(Achievements).Concat(DoNext);
+        public Entry Find(string id) => id == null ? null : All.FirstOrDefault(e => e.Id == id);
+    }
+
+    public static class GameData
+    {
+        static readonly AccessTools.FieldRef<AchievementsSystem, List<string>> AchDone = AccessTools.FieldRefAccess<AchievementsSystem, List<string>>("_completed_fully");
+        static readonly AccessTools.FieldRef<AchievementsSystem, List<string>> AchStarted = AccessTools.FieldRefAccess<AchievementsSystem, List<string>>("_completed");
+        static readonly AccessTools.FieldRef<AchievementsSystem, List<int>> AchCounts = AccessTools.FieldRefAccess<AchievementsSystem, List<int>>("_completed_n");
+
+        public static bool InGame
+        {
+            get
+            {
+                try { return MainGame.game_started && MainGame.me != null && MainGame.me.save != null && MainGame.me.player != null; }
+                catch { return false; }
+            }
+        }
+
+        public static Snapshot Build()
+        {
+            var s = new Snapshot();
+            if (!InGame) return s;
+            var save = MainGame.me.save;
+            s.Day = save.day;
+            Store.EnsureLoaded();
+
+            Safe("tech points", () =>
+            {
+                var p = MainGame.me.player;
+                s.Red = (int)p.GetParam("r"); s.Green = (int)p.GetParam("g"); s.Blue = (int)p.GetParam("b");
+            });
+            Safe("quests", () => ReadQuests(save, s));
+            Safe("npc tasks", () => ReadNpcTasks(save, s));
+            Safe("heard", () => ReadHeard(s));
+            Safe("research", () => ReadResearch(save, s));
+            Safe("achievements", () => ReadAchievements(save, s));
+            Safe("advisor", () => s.DoNext = Advisor.Build(s));
+
+            // pinned entries float to the top of the quest list
+            s.Quests = s.Quests.OrderByDescending(e => Store.IsPinned(e.Id)).ToList();
+            s.Ok = true;
+            return s;
+        }
+
+        static void Safe(string what, Action a)
+        {
+            try { a(); }
+            catch (Exception e) { Plugin.Log.LogWarning($"Reading {what} failed: {e.Message}"); }
+        }
+
+        static void ReadQuests(GameSave save, Snapshot s)
+        {
+            foreach (var qs in save.quests.GetCurrentQuests())
+            {
+                var def = qs?.definition;
+                if (def == null || !def.quest_visible) continue;
+                var e = new Entry
+                {
+                    Id = "q_" + def.id,
+                    Kind = EntryKind.Quest,
+                    Title = Text.LOr("qt_" + def.id, Text.Humanize(def.id)),
+                    From = "Story quest",
+                    Tag = "Quest",
+                    TargetCustomTag = def.arrow_wgo_custom_tag,
+                    TargetObjId = def.arrow_wgo_obj_id,
+                };
+                var desc = Text.LOr("qd_" + def.id, "");
+                e.Sub = desc.Length > 0 ? Text.Short(desc, 70) : "Quest";
+                if (desc.Length > 0) e.Steps.Add(new Step(desc, false));
+                e.Where = TargetName(e) ?? "";
+                s.Quests.Add(e);
+            }
+        }
+
+        static void ReadNpcTasks(GameSave save, Snapshot s)
+        {
+            var npcs = save.known_npcs?.npcs;
+            if (npcs == null) return;
+            foreach (var npc in npcs.OrderBy(n => SafeSort(n)))
+            {
+                if (npc?.tasks == null) continue;
+                var open = npc.tasks.Where(t => t.state == KnownNPC.TaskState.State.Visible).ToList();
+                if (open.Count == 0) continue;
+                var done = npc.tasks.Count(t => t.state == KnownNPC.TaskState.State.Complete);
+                bool isPlayer = npc.npc_id == "player";
+                string name = isPlayer ? "Your own goals" : Text.LOr(npc.npc_id, Text.Humanize(npc.npc_id));
+                var e = new Entry
+                {
+                    Id = "npc_" + npc.npc_id,
+                    Kind = EntryKind.NpcTask,
+                    Title = name,
+                    Sub = Text.Short(Text.Clean(open[0].GetTaskText()), 70),
+                    Badge = done + "/" + (done + open.Count),
+                    Progress = (done + open.Count) > 0 ? done / (float)(done + open.Count) : -1f,
+                    From = isPlayer ? "Your goals" : "From " + name,
+                    Tag = "Talk",
+                    TargetObjId = isPlayer ? null : npc.npc_id,
+                    Where = isPlayer ? "" : "Talk to " + name,
+                };
+                foreach (var t in npc.tasks)
+                {
+                    if (t.state == KnownNPC.TaskState.State.Unknown) continue;
+                    e.Steps.Add(new Step(Text.Clean(t.GetTaskText()), t.state == KnownNPC.TaskState.State.Complete));
+                }
+                // open steps first
+                e.Steps = e.Steps.OrderBy(x => x.Done).ToList();
+                s.Quests.Add(e);
+            }
+        }
+
+        static int SafeSort(KnownNPC n) { try { return n.sort_order; } catch { return 999999; } }
+
+        static void ReadHeard(Snapshot s)
+        {
+            foreach (var h in GKQuestHelper.Heard.Active())
+            {
+                int d = h.DueDay - s.Day;
+                s.Heard.Add(new Entry
+                {
+                    Id = h.Id,
+                    Kind = EntryKind.Heard,
+                    Title = h.Summary,
+                    Sub = h.NpcName + " · " + h.When,
+                    Badge = Week.RelDays(h.DueDay, s.Day),
+                    Urgent = d <= 1,
+                    From = h.NpcName + ", day " + h.HeardOnDay,
+                    Where = Week.NameOfDay(h.DueDay),
+                    Why = "\"" + h.Line + "\"",
+                    Tag = "Event",
+                    DueDay = h.DueDay,
+                    TargetObjId = string.IsNullOrEmpty(h.NpcId) ? null : h.NpcId,
+                    Steps = { new Step("Be there on " + Week.NameOfDay(h.DueDay) + (d == 0 ? " (today)" : ""), false) },
+                });
+            }
+        }
+
+        static void ReadResearch(GameSave save, Snapshot s)
+        {
+            foreach (var t in GameBalance.me.techs_data)
+            {
+                if (t == null || t.invisible) continue;
+                TechDefinition.TechState st;
+                try { st = t.GetState(); } catch { continue; }
+                if (st != TechDefinition.TechState.AvailableForPurchase) continue;
+
+                bool canBuy = false;
+                try { canBuy = save.CanBuyTech(t.id); } catch { }
+                var e = new Entry
+                {
+                    Id = "tech_" + t.id,
+                    Kind = EntryKind.Research,
+                    Title = Text.LOr(t.id, Text.Humanize(t.id)),
+                    Tag = "Research",
+                    From = "Tech tree",
+                    Where = "Tech tree (no walk needed)",
+                    NoWalk = true,
+                };
+                var p = MainGame.me.player;
+                foreach (var type in t.price.Types)
+                {
+                    int want = (int)t.price.Get(type);
+                    if (want <= 0) continue;
+                    e.Needs.Add(new Need { Item = PointName(type), Have = (int)p.GetParam(type), Want = want });
+                }
+                int crafts = t.crafts?.Count ?? 0, kids = t.children?.Count ?? 0, works = t.works?.Count ?? 0;
+                var unlocks = new List<string>();
+                if (crafts > 0) unlocks.Add(crafts + (crafts == 1 ? " recipe" : " recipes"));
+                if (works > 0) unlocks.Add(works + (works == 1 ? " new job" : " new jobs"));
+                if (kids > 0) unlocks.Add(kids + " more research");
+                e.Reward = unlocks.Count > 0 ? "Unlocks " + string.Join(", ", unlocks) + "." : "Unlocks a perk or bonus.";
+                e.Badge = canBuy ? "ready" : "need pts";
+                e.Sub = canBuy ? "You can afford it now" : "Short: " + string.Join(", ", e.Needs.Where(n => !n.Ok).Select(n => (n.Want - n.Have) + " " + n.Item));
+                e.Score = canBuy ? 1 : 0; // refined by the advisor
+                e.Steps.Add(new Step("Collect the points (" + string.Join(", ", e.Needs.Select(n => n.Have + "/" + n.Want + " " + n.Item)) + ")", e.Needs.All(n => n.Ok)));
+                e.Steps.Add(new Step("Open the tech tree and research it", false));
+                s.Research.Add(e);
+            }
+        }
+
+        public static string PointName(string type)
+        {
+            switch (type)
+            {
+                case "r": return "red";
+                case "g": return "green";
+                case "b": return "blue";
+                case "v": return "faith";
+                case "gratitude_points": return "gratitude";
+                default: return Text.LOr(type, type);
+            }
+        }
+
+        static void ReadAchievements(GameSave save, Snapshot s)
+        {
+            var sys = save.achievements;
+            if (sys == null) return;
+            var done = AchDone(sys) ?? new List<string>();
+            var started = AchStarted(sys) ?? new List<string>();
+            var counts = AchCounts(sys) ?? new List<int>();
+            foreach (var a in GameBalance.me.achievements_data)
+            {
+                if (a == null || done.Contains(a.id)) continue;
+                int idx = started.IndexOf(a.id);
+                int have = idx >= 0 && idx < counts.Count ? counts[idx] : 0;
+                int want = Math.Max(1, a.counter);
+                if (want <= 1 && have == 0) continue; // one-shot achievements with no progress yet: not trackable
+                string title = Text.LOr("ach_" + a.id, Text.LOr(a.id, AchName(a.id)));
+                s.Achievements.Add(new Entry
+                {
+                    Id = "ach_" + a.id,
+                    Kind = EntryKind.Achievement,
+                    Title = title,
+                    Sub = have + " of " + want,
+                    Badge = have + "/" + want,
+                    Progress = have / (float)want,
+                    From = "Steam achievement",
+                    Tag = "Achv",
+                    Reward = "Achievement unlock.",
+                    Steps = { new Step("Progress: " + have + " of " + want, false) },
+                    Needs = { new Need { Item = "Count", Have = have, Want = want } },
+                });
+            }
+            s.Achievements = s.Achievements.OrderByDescending(e => e.Progress).ToList();
+        }
+
+        static string AchName(string id)
+        {
+            switch (id)
+            {
+                case "tech_r": return "Earn red tech points";
+                case "tech_g": return "Earn green tech points";
+                case "tech_b": return "Earn blue tech points";
+                case "tech_r2": return "Earn lots of red tech points";
+                case "tech_g2": return "Earn lots of green tech points";
+                case "tech_b2": return "Earn lots of blue tech points";
+            }
+            return Text.Humanize(id);
+        }
+
+        // ---------- world targets ----------
+
+        public static WorldGameObject ResolveTarget(Entry e)
+        {
+            if (e == null || e.NoWalk || !InGame) return null;
+            try
+            {
+                if (!string.IsNullOrEmpty(e.TargetCustomTag))
+                {
+                    var w = WorldMap.GetWorldGameObjectByCustomTag(e.TargetCustomTag, true);
+                    if (w != null) return w;
+                }
+                if (!string.IsNullOrEmpty(e.TargetObjId))
+                {
+                    var list = WorldMap.GetWorldGameObjectsByObjId(e.TargetObjId);
+                    if (list != null && list.Count > 0)
+                    {
+                        var me = MainGame.me.player.pos;
+                        return list.Where(x => x != null).OrderBy(x => (x.pos - me).sqrMagnitude).FirstOrDefault();
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static string TargetName(Entry e)
+        {
+            var w = ResolveTarget(e);
+            if (w == null) return null;
+            return Text.LOr(w.obj_id, Text.Humanize(w.obj_id));
+        }
+    }
+}
