@@ -16,6 +16,7 @@ namespace GKQuestHelper
         public int Page;
         public Rect LastRect; // in virtual units, for mouse-over checks
         bool _drag;
+        string _tip;
         Vector2 _dragOff;
 
         static readonly string[] Tabs = { "All", "Quests", "Heard" };
@@ -49,10 +50,12 @@ namespace GKQuestHelper
                 return;
             }
 
+            _tip = null;
             float top = y;
             y = DrawQuests(s, p, x, y);
             if (p.CfgShowDoNext.Value) y = DrawDoNext(s, p, x, y + 10);
             LastRect = new Rect(x, top, W, y - top + 4);
+            Ledger.Tooltip(_tip);
         }
 
         float DrawQuests(Snapshot s, Plugin p, float x, float y)
@@ -118,6 +121,10 @@ namespace GKQuestHelper
             return y + h;
         }
 
+        public static bool CanTrack(Entry e) => e != null && !e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId));
+
+        const float FeetW = 27, FeetH = 27, FeetCol = 34;
+
         void DrawRow(Entry e, Plugin p, float x, float y, float w)
         {
             var row = new Rect(x, y, w, RowH);
@@ -133,34 +140,40 @@ namespace GKQuestHelper
             string glyph = e.Kind == EntryKind.Heard ? "!" : e.Kind == EntryKind.NpcTask ? "\u263A" : "Q";
             Ledger.Label(icon, glyph, 14, Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
 
-            // badge
+            // right column: footsteps (track / untrack)
+            float textRight = x + w - FeetCol;
+            if (CanTrack(e))
+            {
+                var feet = new Rect(x + w - FeetW, y + (RowH - FeetH) / 2f, FeetW, FeetH);
+                if (Ledger.FeetToggle(feet, guided, ref _tip)) p.SetGuide(guided ? null : e.Id);
+            }
+
+            // badge, left of the footsteps
             float bw = 0;
             if (!string.IsNullOrEmpty(e.Badge))
             {
                 var st = Ledger.S(12, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
                 bw = st.CalcSize(new GUIContent(e.Badge)).x + 12;
-                var br = new Rect(x + w - bw, y + 8, bw, 20);
+                var br = new Rect(textRight - bw, y + 8, bw, 20);
                 bool timed = e.Kind == EntryKind.Heard;
                 Ledger.Fill(br, timed ? (e.Urgent ? Ledger.Red : Ledger.Dark) : Ledger.TabBg);
                 Ledger.Label(br, e.Badge, 12, timed ? Ledger.Parchment2 : Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
             }
 
-            float tx = x + 33, tw = w - 33 - bw - 6;
+            float tx = x + 33;
             string title = (Store.IsPinned(e.Id) ? "\u2605 " : "") + e.Title;
-            Ledger.Label(new Rect(tx, y + 6, tw, 18), title, 14, Ledger.Ink, FontStyle.Bold);
-            Ledger.Label(new Rect(tx, y + 24, w - 33, 16), e.Sub, 12, Ledger.Ink2);
+            Ledger.Marquee(new Rect(tx, y + 6, textRight - bw - 6 - tx, 18), title, 14, Ledger.Ink, FontStyle.Bold, hover, "t:" + e.Id);
+            Ledger.Marquee(new Rect(tx, y + 25, textRight - 4 - tx, 16), e.Sub, 12, Ledger.Ink2, FontStyle.Normal, hover, "s:" + e.Id);
             if (e.Progress >= 0)
             {
-                Ledger.Fill(new Rect(tx, y + 42, w - 33, 4), Ledger.Rule);
-                Ledger.Fill(new Rect(tx, y + 42, (w - 33) * Mathf.Clamp01(e.Progress), 4), Ledger.Green);
+                float pw = textRight - 4 - tx;
+                Ledger.Fill(new Rect(tx, y + 42, pw, 4), Ledger.Rule);
+                Ledger.Fill(new Rect(tx, y + 42, pw * Mathf.Clamp01(e.Progress), 4), Ledger.Green);
             }
-            if (guided) Ledger.Label(new Rect(x + w - 60, y + 30, 60, 14), "\u25CE trail", 11, Ledger.Rust, FontStyle.Bold, TextAnchor.MiddleRight);
 
-            int click = Ledger.Click(row);
-            if (click == 2) p.OpenJournalAt(e);
-            else if (click == 1) p.SetGuide(guided ? null : e.Id);
+            // anywhere else on the row: open the details
+            if (Ledger.Click(row) > 0) p.OpenJournalAt(e);
         }
-
         float DrawDoNext(Snapshot s, Plugin p, float x, float y)
         {
             var items = s.DoNext;
@@ -201,13 +214,14 @@ namespace GKQuestHelper
             Ledger.Fill(new Rect(tc.x + 1, tc.y + 1, tc.width - 2, tc.height - 2), p.GuideId == top.Id ? Ledger.Cream : Ledger.Parchment2);
             float ty = cy + 10;
             float cw = Ledger.Chip(ix + 10, ty, top.Tag ?? "Next", Ledger.KindColor(top.Kind, top.Tag));
-            Ledger.Label(new Rect(ix + 16 + cw, ty, iw - cw - 26, 17), top.NoWalk ? "no walk needed" : (p.GuideId == top.Id ? "trail on" : "click for a trail"), 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            if (top.NoWalk) Ledger.Label(new Rect(ix + 16 + cw, ty, iw - cw - 26, 17), "no walk needed", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            if (CanTrack(top) && Ledger.FeetToggle(new Rect(ix + iw - 8 - 24, ty - 3, 24, 24), p.GuideId == top.Id, ref _tip))
+                p.SetGuide(p.GuideId == top.Id ? null : top.Id);
             ty += 22;
             Ledger.Label(new Rect(ix + 10, ty, iw - 20, titleH), top.Title, 15, Ledger.Ink, FontStyle.Bold, TextAnchor.UpperLeft, true);
             ty += titleH + 2;
             Ledger.Label(new Rect(ix + 10, ty, iw - 20, whyH), top.Why, 12, Ledger.Ink2, FontStyle.Normal, TextAnchor.UpperLeft, true);
-            int tclick = Ledger.Click(tc);
-            if (tclick == 2) p.OpenJournalAt(top); else if (tclick == 1) p.SetGuide(p.GuideId == top.Id ? null : top.Id);
+            if (Ledger.Click(tc) > 0) p.OpenJournalAt(top);
             cy += topCard + 8;
 
             for (int i = 1; i <= rest; i++)
@@ -216,12 +230,13 @@ namespace GKQuestHelper
                 var rr = new Rect(ix, cy, iw, 22);
                 if (rr.Contains(Event.current.mousePosition) || p.GuideId == e.Id) Ledger.Fill(new Rect(ix - 4, cy, iw + 8, 22), Ledger.Parchment2);
                 float w = Ledger.Chip(ix, cy + 2, ShortTag(e.Tag), Ledger.KindColor(e.Kind, e.Tag));
-                Ledger.Label(new Rect(ix + w + 8, cy, iw - w - 8, 22), e.Title, 13, Ledger.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
-                int rc = Ledger.Click(rr);
-                if (rc == 2) p.OpenJournalAt(e); else if (rc == 1) p.SetGuide(p.GuideId == e.Id ? null : e.Id);
+                if (CanTrack(e) && Ledger.FeetToggle(new Rect(ix + iw - 20, cy + 1, 20, 20), p.GuideId == e.Id, ref _tip))
+                    p.SetGuide(p.GuideId == e.Id ? null : e.Id);
+                Ledger.Marquee(new Rect(ix + w + 8, cy, iw - w - 8 - 24, 22), e.Title, 13, Ledger.Ink, FontStyle.Normal, rr.Contains(Event.current.mousePosition), "n:" + e.Id, TextAnchor.MiddleLeft);
+                if (Ledger.Click(rr) > 0) p.OpenJournalAt(e);
                 cy += 24;
             }
-            Ledger.Label(new Rect(ix, cy + 2, iw, 18), p.CfgJournalKey.Value + " journal · " + p.CfgGuideKey.Value + " trail · " + p.CfgFoldKey.Value + " hide · right-click = details", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            Ledger.Label(new Rect(ix, cy + 2, iw, 18), p.CfgJournalKey.Value + " journal · " + p.CfgGuideKey.Value + " trail · " + p.CfgFoldKey.Value + " hide · click a row for details", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
             return y + h;
         }
 

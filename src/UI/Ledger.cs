@@ -184,6 +184,141 @@ namespace GKQuestHelper
             return 0;
         }
 
+        // ---------- footsteps (track / untrack) ----------
+
+        // Pixel-art footprints. '#' = fill; a 1px outline is added around them. Top row first.
+        static readonly string[] FeetArt =
+        {
+            "..........#.#.#.",
+            "................",
+            "..........####..",
+            ".........######.",
+            ".........######.",
+            "..........####..",
+            "..........####..",
+            ".#.#.#....####..",
+            "...........##...",
+            "..####..........",
+            ".######.........",
+            ".######.........",
+            "..####..........",
+            "..####..........",
+            "..####..........",
+            "...##...........",
+        };
+        static Texture2D _feetFill, _feetLine;
+
+        static bool FeetAt(int col, int row) => row >= 0 && row < FeetArt.Length && col >= 0 && col < FeetArt[0].Length && FeetArt[row][col] == '#';
+
+        static Texture2D MakeFeet(bool outline)
+        {
+            int h = FeetArt.Length + 2, w = FeetArt[0].Length + 2;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int col = x - 1, row = (h - 1 - y) - 1; // texture y grows upward
+                    bool fill = FeetAt(col, row);
+                    bool edge = !fill && (FeetAt(col - 1, row) || FeetAt(col + 1, row) || FeetAt(col, row - 1) || FeetAt(col, row + 1));
+                    t.SetPixel(x, y, (outline ? edge : fill) ? Color.white : new Color(0, 0, 0, 0));
+                }
+            t.Apply();
+            return t;
+        }
+
+        public static Texture2D FeetFill => _feetFill != null ? _feetFill : (_feetFill = MakeFeet(false));
+        static Texture2D FeetLine => _feetLine != null ? _feetLine : (_feetLine = MakeFeet(true));
+
+        /// <summary>Footsteps toggle. Coloured when tracked, greyed out when not. Returns true when clicked.</summary>
+        public static bool FeetToggle(Rect r, bool on, ref string tip)
+        {
+            var ev = Event.current;
+            bool hover = r.Contains(ev.mousePosition);
+            if (hover) Fill(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), on ? Gold : TabBg);
+            Color fill, line;
+            if (on) { fill = Hex("B4561F"); line = Edge; }
+            else if (hover) { fill = Hex("8C7A60"); line = Dark; }
+            else { fill = new Color(0.62f, 0.56f, 0.47f, 0.75f); line = new Color(0.36f, 0.30f, 0.24f, 0.55f); }
+            Tint(r, FeetLine, line);
+            Tint(r, FeetFill, fill);
+            if (hover) tip = on ? "Tracking. Click to stop." : "Click to track (trail + marker)";
+            return Click(r) == 1;
+        }
+        // ---------- marquee text ----------
+
+        class Scroll { public float Offset, Wait; public int Phase; } // 0 wait at start, 1 forward, 2 wait at end, 3 back
+        static readonly Dictionary<string, Scroll> Scrolls = new Dictionary<string, Scroll>();
+        static readonly Dictionary<string, string> Ellipses = new Dictionary<string, string>();
+        const float ScrollSpeed = 26f, ReturnSpeed = 34f, StartDelay = 0.6f, EndHold = 1.4f;
+
+        /// <summary>One line of text. If it doesn't fit, it ends in "…"; while <paramref name="active"/> it scrolls slowly
+        /// to the end, holds, eases back, and repeats. When no longer active it scrolls back to the start.</summary>
+        public static void Marquee(Rect r, string text, int size, Color color, FontStyle fs, bool active, string key, TextAnchor a = TextAnchor.UpperLeft)
+        {
+            text = text ?? "";
+            var st = S(size, color, fs, a);
+            float tw = st.CalcSize(new GUIContent(text)).x;
+            float over = tw - r.width;
+            if (over <= 0.5f) { GUI.Label(r, text, st); return; }
+
+            if (!Scrolls.TryGetValue(key, out var s)) Scrolls[key] = s = new Scroll();
+            if (Event.current.type == EventType.Repaint)
+            {
+                float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+                float end = over + 8f;
+                if (!active)
+                {
+                    s.Offset = Mathf.MoveTowards(s.Offset, 0, ReturnSpeed * dt);
+                    s.Phase = 0; s.Wait = 0;
+                }
+                else switch (s.Phase)
+                {
+                    case 0: s.Wait += dt; if (s.Wait >= StartDelay) { s.Phase = 1; s.Wait = 0; } break;
+                    case 1: s.Offset = Mathf.MoveTowards(s.Offset, end, ScrollSpeed * dt); if (s.Offset >= end) s.Phase = 2; break;
+                    case 2: s.Wait += dt; if (s.Wait >= EndHold) { s.Phase = 3; s.Wait = 0; } break;
+                    case 3: s.Offset = Mathf.MoveTowards(s.Offset, 0, ReturnSpeed * dt); if (s.Offset <= 0) s.Phase = 0; break;
+                }
+            }
+
+            if (s.Offset <= 0.01f)
+            {
+                GUI.Label(r, Ellipsize(text, r.width, st), st);
+                return;
+            }
+            GUI.BeginGroup(r);
+            GUI.Label(new Rect(-s.Offset, 0, tw + 4, r.height), text, st);
+            GUI.EndGroup();
+        }
+
+        static string Ellipsize(string text, float width, GUIStyle st)
+        {
+            string key = st.fontSize + "|" + st.fontStyle + "|" + (int)width + "|" + text;
+            if (Ellipses.TryGetValue(key, out var cached)) return cached;
+            int lo = 0, hi = text.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (st.CalcSize(new GUIContent(text.Substring(0, mid).TrimEnd() + "\u2026")).x <= width) lo = mid; else hi = mid - 1;
+            }
+            string res = text.Substring(0, lo).TrimEnd(' ', '·', ',', '.') + "\u2026";
+            if (Ellipses.Count > 2000) Ellipses.Clear();
+            Ellipses[key] = res;
+            return res;
+        }
+
+        /// <summary>Small dark tooltip box at the mouse.</summary>
+        public static void Tooltip(string tip)
+        {
+            if (string.IsNullOrEmpty(tip)) return;
+            var st = S(12, Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
+            var size = st.CalcSize(new GUIContent(tip));
+            var m = Event.current.mousePosition;
+            var r = new Rect(m.x + 14, m.y + 16, size.x + 14, 22);
+            Fill(r, Edge);
+            Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Dark);
+            GUI.Label(r, tip, st);
+        }
+
         /// <summary>Small coloured chip with white text, e.g. "Research".</summary>
         public static float Chip(float x, float y, string text, Color bg, int size = 11)
         {

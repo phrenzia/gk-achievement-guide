@@ -6,8 +6,9 @@ A BepInEx 5 plugin that adds a parchment "ledger" overlay under the day tracker,
 
 | Key / action | What it does |
 |---|---|
-| Click a quest row | Turns on its trail, marker and glow (click again to turn off) |
-| Right-click a row | Opens that entry in the journal |
+| Click the footsteps on a row | Tracks it: trail, marker and glow. Only one entry is tracked at a time; click again to stop. Greyed-out footsteps = not tracked |
+| Click (or right-click) a row | Opens that entry in the journal |
+| Hover a row | Text that doesn't fit scrolls slowly to the end, then eases back |
 | **J** | Opens / closes the full Keeper's Journal (Esc also closes it) |
 | **G** | Shows / hides the trail |
 | **F6** | Folds the overlay to one line, then hides it, then shows it again |
