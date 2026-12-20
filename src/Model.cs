@@ -8,6 +8,9 @@ namespace GKQuestHelper
     {
         public string Text;
         public bool Done;
+        public string Detail;     // second line: where / when, e.g. "Village · Day of Gluttony (in 3d)"
+        public string NpcId;      // who this step is about (for the trail)
+        public int DueDay = -1;   // next day this step can be done, if it names a day or a weekly NPC
         public Step(string text, bool done) { Text = text; Done = done; }
     }
 
@@ -68,5 +71,6 @@ namespace GKQuestHelper
         public List<string> Pinned = new List<string>();
         public List<string> SkippedAdvice = new List<string>();
         public List<string> DoneAdvice = new List<string>();
+        public List<Sighting> Sightings = new List<Sighting>();
     }
 }

@@ -15,11 +15,14 @@ namespace GKQuestHelper
         public List<Entry> Research = new List<Entry>();     // available to buy now (affordable or not)
         public List<Entry> Achievements = new List<Entry>(); // in progress
         public List<Entry> DoNext = new List<Entry>();
+        public List<VisitorInfo> Visitors = new List<VisitorInfo>(); // weekly NPCs you've met
         public bool Ok;
 
         public IEnumerable<Entry> All => Quests.Concat(Heard).Concat(Research).Concat(Achievements).Concat(DoNext);
         public Entry Find(string id) => id == null ? null : All.FirstOrDefault(e => e.Id == id);
     }
+
+    public class VisitorInfo { public string NpcId, Name, ZoneId; public int Sin; }
 
     public static class GameData
     {
@@ -52,6 +55,7 @@ namespace GKQuestHelper
             Safe("quests", () => ReadQuests(save, s));
             Safe("npc tasks", () => ReadNpcTasks(save, s));
             Safe("heard", () => ReadHeard(s));
+            Safe("visitors", () => ReadVisitors(save, s));
             Safe("research", () => ReadResearch(save, s));
             Safe("achievements", () => ReadAchievements(save, s));
             Safe("advisor", () => s.DoNext = Advisor.Build(s));
@@ -96,6 +100,7 @@ namespace GKQuestHelper
         {
             var npcs = save.known_npcs?.npcs;
             if (npcs == null) return;
+            int today = s.Day;
             foreach (var npc in npcs.OrderBy(n => SafeSort(n)))
             {
                 if (npc?.tasks == null) continue;
@@ -109,22 +114,68 @@ namespace GKQuestHelper
                     Id = "npc_" + npc.npc_id,
                     Kind = EntryKind.NpcTask,
                     Title = name,
-                    Sub = Text.Short(Text.Clean(open[0].GetTaskText()), 70),
                     Badge = done + "/" + (done + open.Count),
                     Progress = (done + open.Count) > 0 ? done / (float)(done + open.Count) : -1f,
                     From = isPlayer ? "Your goals" : "From " + name,
                     Tag = "Talk",
-                    TargetObjId = isPlayer ? null : npc.npc_id,
-                    Where = isPlayer ? "" : "Talk to " + name,
                 };
                 foreach (var t in npc.tasks)
                 {
                     if (t.state == KnownNPC.TaskState.State.Unknown) continue;
-                    e.Steps.Add(new Step(Text.Clean(t.GetTaskText()), t.state == KnownNPC.TaskState.State.Complete));
+                    e.Steps.Add(MakeStep(t, isPlayer ? null : npc.npc_id, today));
                 }
-                // open steps first
-                e.Steps = e.Steps.OrderBy(x => x.Done).ToList();
+                e.Steps = e.Steps.OrderBy(x => x.Done).ThenBy(x => x.DueDay < 0 ? int.MaxValue : x.DueDay).ToList();
+
+                var first = e.Steps.FirstOrDefault(x => !x.Done);
+                e.Sub = first == null ? "" : Text.Short(first.Text, 70);
+                e.TargetObjId = first?.NpcId ?? (isPlayer ? null : npc.npc_id);
+                if (first != null && first.DueDay >= 0)
+                {
+                    e.DueDay = first.DueDay;
+                    e.Urgent = first.DueDay == today;
+                    e.Sub = Text.Short(first.Text, 52) + " · " + Week.RelDays(first.DueDay, today);
+                }
+                if (!isPlayer)
+                {
+                    var sched = Schedule.Describe(npc.npc_id, today, out _);
+                    e.Where = sched != null ? name + ": " + sched : "Talk to " + name;
+                }
                 s.Quests.Add(e);
+            }
+        }
+
+        /// <summary>One NPC task line, with the day it names (game day icons) and where the NPC it names will be.</summary>
+        static Step MakeStep(KnownNPC.TaskState t, string ownerId, int today)
+        {
+            string raw = "";
+            try { raw = GJL.L("task_" + t.id) ?? ""; } catch { }
+            var st = new Step(Text.Clean(t.GetTaskText()), t.state == KnownNPC.TaskState.State.Complete);
+            var who = Schedule.NpcsIn(raw).FirstOrDefault() ?? ownerId;
+            st.NpcId = who;
+            var days = Schedule.DaysIn(raw);
+            var visit = Schedule.For(who);
+            int sin = days.Count > 0 ? days[0] : (visit != null && Schedule.IsWeeklyVisitor(who) ? visit.Sin : 0);
+            var parts = new List<string>();
+            if (visit != null && !string.IsNullOrEmpty(visit.ZoneId))
+            {
+                parts.Add(Text.LOr(who, Text.Humanize(who)) + ": " + (string.IsNullOrEmpty(visit.Note) ? "in " + Schedule.ZoneName(visit.ZoneId) : visit.Note));
+            }
+            if (sin > 0)
+            {
+                st.DueDay = Week.NextDayWithSin(today, sin);
+                parts.Add(Week.NameOfSin(sin) + " (" + Week.RelDays(st.DueDay, today) + ")");
+            }
+            if (parts.Count > 0 && !st.Done) st.Detail = string.Join(" · ", parts);
+            return st;
+        }
+        static void ReadVisitors(GameSave save, Snapshot s)
+        {
+            foreach (var npc in save.known_npcs.npcs)
+            {
+                if (npc == null || !Schedule.IsWeeklyVisitor(npc.npc_id)) continue;
+                var v = Schedule.For(npc.npc_id);
+                if (v == null) continue;
+                s.Visitors.Add(new VisitorInfo { NpcId = npc.npc_id, Name = Text.LOr(npc.npc_id, Text.Humanize(npc.npc_id)), Sin = v.Sin, ZoneId = v.ZoneId });
             }
         }
 

@@ -15,8 +15,10 @@ A BepInEx 5 plugin that adds a parchment "ledger" overlay under the day tracker,
 
 * **Quests & Tasks**: story quests and the NPC tasks from the game's own NPC list, 5 per page. Tabs: All / Quests / Heard.
 * **Heard**: when an NPC line mentions a day ("Day of Wrath", "tomorrow", "in 3 days", "next week"…), it becomes a dated task with a countdown. A short note pops up when this happens.
-* **Do Next**: a ranked list built from your save: time-limited events, research you can afford, NPC tasks, quests and nearly finished achievements.
-* **Journal (J)**: tabs for Quests, Heard, Do Next, Research and Achievements. Each entry has a checklist, what you need (have / need), reward, why it matters, and your own notes.
+* **Day-locked tasks**: the game writes days in task text as small icons ("Talk with the Merchant on ⟨icon⟩"). The helper spells them out ("Day of Gluttony") and adds where that NPC will be and how many days away it is.
+* **Weekly visitors**: Astrologer (Sloth, Lighthouse), Inquisitor (Wrath, Witch Hill), Merchant (Gluttony, Village), Ms Charm (Lust, tavern) and Bishop (Pride, Church), taken from what the game's own dialogue says. The helper also notes where it actually sees each visitor, so this gets more accurate as you play.
+* **Do Next**: a ranked list built from your save. Tasks that can only be done today go first, then tomorrow's. Day-locked tasks further out drop down and show their day. After those come research you can afford, other NPC tasks, quests and nearly finished achievements.
+* **Journal (J)**: tabs for Quests, Heard, Do Next, Research and Achievements. Each entry has a checklist (with day and place under day-locked steps), what you need (have / need), reward, why it matters, and your own notes. "This Week" shows each day's visitors, NPC tasks and heard events.
 * **Trail**: a faint dotted path to the target (it follows the game's pathfinding where it can), a glow ring and marker on the target, and an arrow on the screen edge when it's off-screen.
 
 ## Settings

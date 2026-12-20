@@ -83,7 +83,8 @@ namespace GKQuestHelper
     {
         static readonly string[] Sins = { "greed", "sloth", "wrath", "envy", "glut", "lust", "pride" };
         static readonly Regex SinDay = new Regex(
-            @"\(\s*(?:sin_)?(sloth|wrath|envy|glut|gluttony|lust|pride)\s*\)" +              // icon tag, e.g. (wrath)
+            @"\(d([1-6])\)" +                                                                  // game day icon, e.g. (d2)
+            @"|\(\s*(?:sin_)?(sloth|wrath|envy|glut|gluttony|lust|pride)\s*\)" +              // icon tag, e.g. (wrath)
             @"|\bday\s+of\s+(sloth|wrath|envy|gluttony|lust|pride)\b" +                    // "day of Wrath"
             @"|\b(sloth|wrath|envy|gluttony|lust|pride)(?:'s)?\s+day\b",                    // "Wrath day"
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -153,9 +154,14 @@ namespace GKQuestHelper
             var m = SinDay.Match(raw);
             if (m.Success)
             {
-                string w = (m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value).ToLowerInvariant();
-                if (w == "gluttony") w = "glut";
-                int sin = Array.IndexOf(Sins, w);
+                int sin;
+                if (m.Groups[1].Success) sin = m.Groups[1].Value[0] - '0';
+                else
+                {
+                    string w = (m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Value).ToLowerInvariant();
+                    if (w == "gluttony") w = "glut";
+                    sin = Array.IndexOf(Sins, w);
+                }
                 if (sin > 0)
                 {
                     due = Week.NextDayWithSin(today, sin, allowToday: true);

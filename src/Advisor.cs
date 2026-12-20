@@ -65,14 +65,47 @@ namespace GKQuestHelper
             {
                 if (q.Kind == EntryKind.NpcTask)
                 {
-                    var open = q.Steps.FirstOrDefault(x => !x.Done);
-                    if (open == null) continue;
-                    var e = From(q, 62 - npcRank * 3 + (Store.IsPinned(q.Id) ? 30 : 0));
+                    bool pinned = Store.IsPinned(q.Id);
+                    int i = 0;
+                    foreach (var st in q.Steps.Where(x => !x.Done).Take(3))
+                    {
+                        var e = From(q, 0);
+                        e.Id = "next_" + q.Id + "_" + i++;
+                        e.Title = Text.Short(st.Text, 60);
+                        e.Sub = q.Title;
+                        e.TargetObjId = st.NpcId ?? q.TargetObjId;
+                        e.Steps = new List<Step> { st };
+                        e.DueDay = st.DueDay;
+                        int d = st.DueDay < 0 ? -1 : st.DueDay - today;
+                        string where = string.IsNullOrEmpty(st.Detail) ? "" : st.Detail + ". ";
+                        if (d == 0)
+                        {
+                            e.Score = 92;
+                            e.Urgent = true;
+                            e.Title = "Today only: " + Text.Short(st.Text, 48);
+                            e.Why = where + "This can only be done today; the next chance is 6 days away.";
+                        }
+                        else if (d == 1)
+                        {
+                            e.Score = 68;
+                            e.Title = "Tomorrow: " + Text.Short(st.Text, 50);
+                            e.Why = where + "Plan tomorrow around it.";
+                        }
+                        else if (d > 1)
+                        {
+                            e.Score = 28 - d;
+                            e.Title = Week.NameOfDay(st.DueDay).Replace("Day of ", "") + ": " + Text.Short(st.Text, 48);
+                            e.Why = where + "Can't be done until " + Week.NameOfDay(st.DueDay) + " (" + Week.RelDays(st.DueDay, today) + ").";
+                        }
+                        else
+                        {
+                            e.Score = 62 - npcRank * 3 - (i - 1) * 4;
+                            e.Why = where + "Open task for " + q.Title + " (" + q.Badge + " done). No set day, so it can be done any time.";
+                        }
+                        if (pinned) e.Score += 30;
+                        list.Add(e);
+                    }
                     npcRank++;
-                    e.Title = Text.Short(open.Text, 60);
-                    e.Sub = q.Title;
-                    e.Why = "Next open task for " + q.Title + " (" + q.Badge + " done).";
-                    list.Add(e);
                 }
                 else
                 {

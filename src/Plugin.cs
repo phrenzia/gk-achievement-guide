@@ -31,7 +31,7 @@ namespace GKQuestHelper
                 return CfgY.Value;
             }
         }
-        public static ConfigEntry<bool> CfgLogDialogue;
+        public static ConfigEntry<bool> CfgLogDialogue, CfgDumpText;
         public ConfigEntry<KeyCode> CfgJournalKey, CfgGuideKey, CfgFoldKey;
 
         public Snapshot Snap = new Snapshot();
@@ -62,6 +62,7 @@ namespace GKQuestHelper
             CfgHideInMenus = Config.Bind("Overlay", "HideInMenus", true, "Hide the overlay while a game window (inventory, crafting, dialogue choices…) is open.");
             CfgTrailOpacity = Config.Bind("Guide", "TrailOpacity", 0.35f, "How visible the breadcrumb trail is (0..1).");
             CfgLogDialogue = Config.Bind("Heard", "LogDialogue", true, "Write every NPC line to BepInEx/config/GKQuestHelper/dialogue_log.txt (helps improve day detection).");
+            CfgDumpText = Config.Bind("Heard", "DumpGameText", false, "Once per language, write the game's text table to BepInEx/config/GKQuestHelper (used to improve the helper).");
             CfgJournalKey = Config.Bind("Keys", "Journal", KeyCode.J, "Open/close the full journal.");
             CfgGuideKey = Config.Bind("Keys", "ToggleTrail", KeyCode.G, "Show/hide the trail, marker and glow.");
             CfgFoldKey = Config.Bind("Keys", "FoldOverlay", KeyCode.F6, "Press once to fold the overlay to one line, again to hide it, again to show it.");
@@ -77,6 +78,7 @@ namespace GKQuestHelper
         void Update()
         {
             if (!CfgEnabled.Value) return;
+            if (Time.unscaledTime > 8f) Diagnostics.DumpLanguageOnce();
             if (!GameData.InGame) { if (_journal.Open) _journal.Open = false; return; }
 
             if (!TypingInNotes)
@@ -94,6 +96,7 @@ namespace GKQuestHelper
             if (!_journal.Open) TypingInNotes = false;
 
             MeasureTracker();
+            try { Schedule.Learn(); } catch { }
             if (Time.unscaledTime > _nextRefresh)
             {
                 _nextRefresh = Time.unscaledTime + 1f;

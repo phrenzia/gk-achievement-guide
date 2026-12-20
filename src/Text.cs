@@ -6,6 +6,7 @@ namespace GKQuestHelper
     public static class Text
     {
         static readonly Regex NguiTags = new Regex(@"\[(?:[0-9a-fA-F]{6,8}|-|/?[bicsu]|/?sub|/?sup|/?url[^\]]*)\]", RegexOptions.Compiled);
+        static readonly Regex DayTags = new Regex(@"\(d([1-6])\)", RegexOptions.Compiled);
         static readonly Regex IconTags = new Regex(@"\([a-zA-Z0-9_*]+\)", RegexOptions.Compiled);
         static readonly Regex Spaces = new Regex(@"\s+", RegexOptions.Compiled);
 
@@ -29,7 +30,9 @@ namespace GKQuestHelper
         {
             if (string.IsNullOrEmpty(s)) return "";
             s = NguiTags.Replace(s, "");
+            s = DayTags.Replace(s, m => Week.NameOfSin(m.Groups[1].Value[0] - '0'));
             s = IconTags.Replace(s, "");
+            s = s.Replace("<", "").Replace(">", "");
             s = s.Replace("\\n", " ").Replace("\n", " ").Replace("\r", " ");
             return Spaces.Replace(s, " ").Trim();
         }
@@ -69,6 +72,7 @@ namespace GKQuestHelper
         }
 
         public static string NameOfDay(int absDay) => "Day of " + SinWords[SinOfDay(absDay)];
+        public static string NameOfSin(int sin) => "Day of " + SinWords[Math.Max(0, Math.Min(6, sin))];
 
         /// <summary>Next absolute day (today included) whose sin is <paramref name="sin"/>.</summary>
         public static int NextDayWithSin(int today, int sin, bool allowToday = true)

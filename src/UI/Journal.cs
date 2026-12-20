@@ -118,12 +118,18 @@ namespace GKQuestHelper
                 Ledger.Fill(new Rect(cell.x + 1, cell.y + 1, cell.width - 2, cell.height - 2), i == 0 ? Ledger.Hex("F7F0DF") : Ledger.Hex("E2D4B4"));
                 Ledger.Label(new Rect(cell.x, cell.y + 4, cell.width, 16), i == 0 ? "Today" : Week.SinWords[Week.SinOfDay(day)], 11, Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
                 float ey = cell.y + 22;
-                foreach (var h in s.Heard.Where(h => h.DueDay == day).Take(3))
+                var items = new List<(string label, Color color, int tab, string id)>();
+                foreach (var h in s.Heard.Where(h => h.DueDay == day)) items.Add((h.Title, Ledger.Purple, 1, h.Id));
+                foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
+                    if (q.Steps.Any(x => !x.Done && x.DueDay == day)) items.Add((q.Title, Ledger.Rust, 0, q.Id));
+                foreach (var v in s.Visitors.Where(v => v.Sin == Week.SinOfDay(day)))
+                    if (!items.Any(x => x.label == v.Name)) items.Add((v.Name, Ledger.Green, -1, null));
+                foreach (var it in items.Take(3))
                 {
                     var er = new Rect(cell.x + 3, ey, cell.width - 6, 18);
-                    Ledger.Fill(er, Ledger.Purple);
-                    Ledger.Label(new Rect(er.x + 3, er.y, er.width - 4, er.height), h.Title, 10, Ledger.Parchment2, FontStyle.Normal, TextAnchor.MiddleLeft);
-                    if (Ledger.Click(er) > 0) { Tab = 1; SelId = h.Id; }
+                    Ledger.Fill(er, it.color);
+                    Ledger.Label(new Rect(er.x + 3, er.y, er.width - 4, er.height), it.label, 10, Ledger.Parchment2, FontStyle.Normal, TextAnchor.MiddleLeft);
+                    if (it.tab >= 0 && Ledger.Click(er) > 0) { Tab = it.tab; SelId = it.id; }
                     ey += 21;
                 }
             }
@@ -215,7 +221,14 @@ namespace GKQuestHelper
                 float sh = Ledger.Height(st.Text, lw - 28, 15);
                 Ledger.Label(new Rect(28, ly, lw - 28, sh), st.Text, 15, st.Done ? Ledger.Ink2 : Ledger.Ink, FontStyle.Normal, TextAnchor.UpperLeft, true);
                 if (st.Done) Ledger.HLine(28, ly + 10, Math.Min(lw - 28, Ledger.S(15, Ledger.Ink).CalcSize(new GUIContent(st.Text)).x), Ledger.Ink2);
-                ly += Math.Max(22, sh) + 8;
+                ly += Math.Max(22, sh);
+                if (!string.IsNullOrEmpty(st.Detail))
+                {
+                    float dh = Ledger.Height(st.Detail, lw - 28, 13);
+                    Ledger.Label(new Rect(28, ly + 2, lw - 28, dh), st.Detail, 13, st.DueDay == s.Day ? Ledger.Red : Ledger.Rust, FontStyle.Bold, TextAnchor.UpperLeft, true);
+                    ly += dh + 2;
+                }
+                ly += 8;
             }
             if (!string.IsNullOrEmpty(e.Why))
             {
@@ -274,7 +287,7 @@ namespace GKQuestHelper
         float MeasureLeft(Entry e, float w)
         {
             float h = 30;
-            foreach (var st in e.Steps) h += Math.Max(22, Ledger.Height(st.Text, w - 28, 15)) + 8;
+            foreach (var st in e.Steps) h += Math.Max(22, Ledger.Height(st.Text, w - 28, 15)) + 8 + (string.IsNullOrEmpty(st.Detail) ? 0 : Ledger.Height(st.Detail, w - 28, 13) + 4);
             if (e.Steps.Count == 0) h += 24;
             if (!string.IsNullOrEmpty(e.Why)) h += 38 + Ledger.Height(e.Why, w, 14);
             return h + 10;
