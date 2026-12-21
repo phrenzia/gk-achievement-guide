@@ -62,15 +62,6 @@ namespace GKQuestHelper
             var shadow = new Color(0.1f, 0.06f, 0.02f, 0.6f);
             Frame(new Rect(f.x - 1, f.y - 1, f.width + 2, f.height + 2), t + 2, shadow);
             Frame(f, t, gold);
-
-            // a small tag above it, like the game's own tooltips
-            string label = "Research this";
-            var st = Ledger.S(Mathf.RoundToInt(14 * k), Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
-            var size = st.CalcSize(new GUIContent(label));
-            var lr = new Rect(f.center.x - size.x / 2f - 10 * k, f.y - 30 * k - 6 * pulse * k, size.x + 20 * k, 24 * k);
-            Ledger.Fill(lr, Ledger.Dark);
-            Ledger.Fill(new Rect(lr.x, lr.yMax - 2 * k, lr.width, 2 * k), gold);
-            GUI.Label(lr, label, st);
         }
 
         static void Frame(Rect r, float t, Color c)
