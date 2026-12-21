@@ -1,6 +1,6 @@
-# GK Quest Helper (Graveyard Keeper mod)
+# GK Achievement Guide (Graveyard Keeper mod)
 
-A BepInEx 5 plugin that adds a parchment "ledger" overlay under the day tracker, a full journal, and an in-world trail.
+A BepInEx 5 plugin that walks you through every achievement step by step, with a parchment "ledger" overlay under the day tracker, a full journal, and an in-world trail.
 
 ## In game
 
@@ -8,20 +8,21 @@ A BepInEx 5 plugin that adds a parchment "ledger" overlay under the day tracker,
 |---|---|
 | Click the footsteps on a row | Tracks it: trail, marker and glow. Only one entry is tracked at a time; click again to stop. Greyed-out footsteps = not tracked |
 | Click (or right-click) a row | Opens that entry in the journal |
-| Click a research row in Do Next, or **Go ›** / **Show in research** in the journal | Closes the journal, opens the game's research screen on the right tab, and puts a pulsing gold frame around the tech to research |
+| Click a research row in Ongoing, or **Go ›** / **Show in research** in the journal | Closes the journal, opens the game's research screen on the right tab, and puts a pulsing gold frame around the tech to research |
 | Hover a row | Text that doesn't fit scrolls slowly to the end, then eases back |
 | **J** | Opens / closes the full Keeper's Journal (Esc also closes it) |
 | **G** | Shows / hides the trail |
 | **F6** | Folds the overlay to one line, then hides it, then shows it again |
-| Drag the "Quests & Tasks" title | Moves the panel (position is saved) |
+| Drag the "Achievement Guide" title | Moves the panel (position is saved) |
 
-* **Quests & Tasks**: story quests and the NPC tasks from the game's own NPC list, 5 per page. Tabs: All / Quests / Heard.
-* **Heard**: when an NPC line mentions a day ("Day of Wrath", "tomorrow", "in 3 days", "next week"…), it becomes a dated task with a countdown. A short note pops up when this happens.
-* **Day-locked tasks**: the game writes days in task text as small icons ("Talk with the Merchant on ⟨icon⟩"). The helper spells them out ("Day of Gluttony") and adds where that NPC will be and how many days away it is.
-* **Weekly visitors**: Astrologer (Sloth, Lighthouse), Inquisitor (Wrath, Witch Hill), Merchant (Gluttony, Village), Ms Charm (Lust, tavern) and Bishop (Pride, Church), taken from what the game's own dialogue says. The helper also notes where it actually sees each visitor, so this gets more accurate as you play.
-* **Do Next**: a ranked list built from your save. Tasks that can only be done today go first, then tomorrow's. Day-locked tasks further out drop down and show their day. After those come research you can afford, other NPC tasks, quests and nearly finished achievements.
-* **Journal (J)**: tabs for Quests, Heard, Do Next, Research and Achievements. Each entry has a checklist (with day and place under day-locked steps), what you need (have / need), reward, why it matters, and your own notes. "This Week" shows each day's visitors, NPC tasks and heard events.
-* **Trail**: a faint dotted path to the target (it follows the game's pathfinding where it can), a glow ring and marker on the target, and an arrow on the screen edge when it's off-screen.
+* **Achievement Guide** (the overlay panel): walks you through every achievement (base game, Stranger Sins, Game of Crone, Better Save Soul) one concrete step at a time, like a quest addon. It shows the goal you're on, the one thing to do now, where to go and on which day, and a pip per step. The trail and glow point at that step's place automatically. When an NPC is away or indoors, the trail goes to where they turn up or the building's entrance.
+* **Steps tick themselves off** from your save: NPC tasks, achievements, buildings, research and items. Long chains (Gerry's artifacts, Snake) show the game's own current task for that NPC. If a step can't be detected (buying something, for instance), press **Step done**; **<** undoes that.
+* **Only what's possible now**: a goal appears once the story unlocks it. Locked goals sit in the Route tab with what opens them. You start on a goal you can do today; click any goal under "Also open now" (or **Guide me through this** in the journal) to switch.
+* **Missable and choice warnings**: goals with a missable achievement or a story choice say so up front (Exterminate!'s golems, Lady Beatrice's offer, betraying Gerry, Research Obsidian, the portal ending).
+* **Ongoing**: the counted achievements that run alongside everything (bodies, slices, research orbs, dishes, alchemy, fish, health potions, deaths), plus up to 3 research items you can do now.* **Heard**: when an NPC line mentions a day ("Day of Wrath", "tomorrow", "in 3 days", "next week"…), it becomes a dated reminder, shown on the route step for that NPC and in the This Week calendar.
+* **Day-locked tasks**: the game writes days in task text as small icons. The helper spells them out ("Day of Gluttony") and adds where that NPC will be and how many days away it is.
+* **Weekly visitors**: Astrologer (Sloth, Lighthouse), Inquisitor (Wrath, Witch Hill), Merchant (Gluttony, Village), Ms Charm (Lust, tavern) and Bishop (Pride, Church).
+* **Journal (J)**: tabs for Guide (open goals), Route (every goal, locked ones too), Ongoing and Achievements. Each goal has its full step list, the achievements it earns, warnings and your own notes. "This Week" shows day-locked guide steps, visitors, NPC tasks and heard events; click any of them to see what it is and which goals need it.* **Trail**: a faint dotted path to the target (it follows the game's pathfinding where it can), a glow ring and marker on the target, and an arrow on the screen edge when it's off-screen.
 
 ## Settings
 

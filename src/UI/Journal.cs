@@ -15,17 +15,17 @@ namespace GKQuestHelper
         Vector2 _listScroll, _detailScroll;
         string _noteFor, _noteText = "";
 
-        static readonly string[] Tabs = { "Quests", "Heard", "Do Next", "Research", "Achievements" };
+        static readonly string[] Tabs = { "Guide", "Route", "Ongoing", "Achievements" };
+        Entry _calSel; // a This Week item that was clicked (not in any list)
 
         List<Entry> ListFor(Snapshot s, int t)
         {
             switch (t)
             {
-                case 1: return s.Heard;
-                case 2: return s.DoNext;
-                case 3: return s.Research.OrderByDescending(e => e.Needs.All(n => n.Ok)).ThenBy(e => e.Title).ToList();
-                case 4: return s.Achievements;
-                default: return s.Quests;
+                case 1: return s.Route;
+                case 2: return s.Ongoing;
+                case 3: return s.AllAch;
+                default: return s.DoNext;
             }
         }
 
@@ -65,15 +65,15 @@ namespace GKQuestHelper
                 var label = Tabs[i] + " " + ListFor(s, i).Count;
                 float w = Ledger.TextW(label, 14, FontStyle.Bold) + 26;
                 if (Ledger.Tab(new Rect(tx, hy + 5, w, 32), label, Tab == i, 14))
-                { Tab = i; SelId = null; _listScroll = Vector2.zero; }
+                { Tab = i; SelId = null; _calSel = null; _listScroll = Vector2.zero; }
                 tx += w + 4;
             }
             Ledger.Label(new Rect(bar.xMax - 290, hy, 170, 42), "Day " + s.Day + "  -  " + Week.SinWords[Week.SinOfDay(s.Day)], 13, Ledger.Hex("F1E2C2"), FontStyle.Bold, TextAnchor.MiddleRight);
             if (Ledger.Button(new Rect(bar.xMax - 108, hy + 6, 100, 30), "Close (" + p.CfgJournalKey.Value + ")", Ledger.Red, Ledger.Text, 13)) Open = false;
 
             var list = ListFor(s, Tab);
-            var sel = list.FirstOrDefault(e => e.Id == SelId) ?? list.FirstOrDefault();
-            SelId = sel?.Id;
+            var sel = _calSel ?? list.FirstOrDefault(e => e.Id == SelId) ?? (Tab == 0 ? s.Active : null) ?? list.FirstOrDefault();
+            if (_calSel == null) SelId = sel?.Id;
 
             float py = hy + 52, ph = book.yMax - pad - py;
             DrawLeft(s, p, list, sel, new Rect(hx, py, 400, ph));
@@ -120,7 +120,7 @@ namespace GKQuestHelper
                 Ledger.Marquee(new Rect(34, y + 9, w - 50 - bw - gw, 20), title, 14, on ? Ledger.Yellow : Ledger.Text, FontStyle.Bold, hover, "jt:" + e.Id);
                 Ledger.Marquee(new Rect(34, y + 32, w - 50 - bw - gw, 18), e.Sub, 12, Ledger.Text2, FontStyle.Normal, hover, "js:" + e.Id);
                 if (goClicked) p.GoToResearch(e);
-                else if (Ledger.Click(row) > 0) { SelId = e.Id; _detailScroll = Vector2.zero; }
+                else if (Ledger.Click(row) > 0) { SelId = e.Id; _calSel = null; _detailScroll = Vector2.zero; }
                 y += rowH + 4;
             }
             GUI.EndScrollView();
@@ -137,33 +137,59 @@ namespace GKQuestHelper
                 Ledger.Inset(cell, i == 0);
                 Ledger.Label(new Rect(cell.x, cell.y + 5, cell.width, 16), i == 0 ? "Today" : Week.SinWords[Week.SinOfDay(day)], 11, i == 0 ? Ledger.Yellow : Ledger.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
                 float ey = cell.y + 25;
-                var items = new List<(string label, Color color, int tab, string id)>();
-                foreach (var h in s.Heard.Where(h => h.DueDay == day)) items.Add((h.Title, Ledger.KindColor(EntryKind.Heard), 1, h.Id));
+                var items = new List<(string label, Color color, Entry entry)>();
+                // guide steps that can only be done on this day come first
+                foreach (var g in s.DoNext.Where(g => g.DueDay == day)) items.Add(("* " + g.Title, Ledger.Title, g));
+                foreach (var h in s.Heard.Where(h => h.DueDay == day)) items.Add((h.Title, Ledger.KindColor(EntryKind.Heard), h));
                 foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
-                    if (q.Steps.Any(x => !x.Done && x.DueDay == day)) items.Add((q.Title, Ledger.KindColor(EntryKind.NpcTask), 0, q.Id));
+                    if (q.Steps.Any(x => !x.Done && x.DueDay == day)) items.Add((q.Title, Ledger.KindColor(EntryKind.NpcTask), q));
                 foreach (var v in s.Visitors.Where(v => v.Sin == Week.SinOfDay(day)))
-                    if (!items.Any(x => x.label == v.Name)) items.Add((v.Name, Ledger.KindColor(EntryKind.Quest), -1, null));
+                    if (!items.Any(x => x.label == v.Name)) items.Add((v.Name, Ledger.KindColor(EntryKind.Quest), VisitorEntry(s, v, day)));
                 foreach (var it in items.Take(3))
                 {
                     var er = new Rect(cell.x + 4, ey, cell.width - 8, 19);
-                    Ledger.Fill(er, Ledger.Outline);
-                    Ledger.Fill(new Rect(er.x + 1, er.y + 1, er.width - 2, er.height - 2), it.color);
+                    bool on = _calSel != null && it.entry != null && _calSel.Id == it.entry.Id;
+                    Ledger.Fill(er, on ? Ledger.Yellow : Ledger.Outline);
+                    Ledger.Fill(new Rect(er.x + 1, er.y + 1, er.width - 2, er.height - 2), it.color == Ledger.Title ? Ledger.Hex("6B4A1E") : it.color);
                     Ledger.Label(new Rect(er.x + 4, er.y, er.width - 6, er.height), it.label, 10, Ledger.Text, FontStyle.Normal, TextAnchor.MiddleLeft);
-                    if (it.tab >= 0 && Ledger.Click(er) > 0) { Tab = it.tab; SelId = it.id; }
+                    if (it.entry != null && Ledger.Click(er) > 0) { _calSel = it.entry; _detailScroll = Vector2.zero; }
                     ey += 22;
                 }
+                if (items.Count > 3) Ledger.Label(new Rect(cell.x, cell.yMax - 16, cell.width - 4, 14), "+" + (items.Count - 3) + " more", 9, Ledger.Text2, FontStyle.Normal, TextAnchor.MiddleRight);
             }
+        }
+
+        /// <summary>A weekly visitor in the calendar: where they'll be, and which guide goals need them that day.</summary>
+        static Entry VisitorEntry(Snapshot s, VisitorInfo v, int day)
+        {
+            var visit = Schedule.For(v.NpcId);
+            var e = new Entry
+            {
+                Id = "visit_" + v.NpcId + "_" + day,
+                Kind = EntryKind.Quest,
+                Tag = "Talk",
+                Title = v.Name + " visits",
+                From = "This Week",
+                Where = (visit != null && !string.IsNullOrEmpty(visit.Note) ? v.Name + " is " + visit.Note : "Weekly visitor") + " on " + Week.NameOfDay(day) + " (" + Week.RelDays(day, s.Day) + ")",
+                TargetObjId = v.NpcId,
+                Why = v.Name + " only comes on " + Week.NameOfSin(v.Sin) + ", so anything you need from them has to happen that day.",
+            };
+            foreach (var g in s.DoNext.Where(g => g.TargetObjId == v.NpcId || g.Steps.Any(x => !x.Done && x.NpcId == v.NpcId)))
+                e.Steps.Add(new Step(g.Title + ": " + (g.Steps.FirstOrDefault(x => !x.Done && x.NpcId == v.NpcId)?.Text ?? g.Sub), false));
+            foreach (var q in s.Quests.Where(q => q.Id == "npc_" + v.NpcId))
+                foreach (var t in q.Steps.Where(x => !x.Done)) e.Steps.Add(new Step("Their task: " + t.Text, false));
+            if (e.Steps.Count == 0) e.Steps.Add(new Step("Nothing on your guide needs " + v.Name + " this week.", false));
+            return e;
         }
 
         string EmptyText()
         {
             switch (Tab)
             {
-                case 1: return "Nothing heard yet. When an NPC says something will happen on a certain day, it lands here.";
-                case 2: return "No suggestions right now.";
-                case 3: return "No research is open right now.";
-                case 4: return "No achievements in progress.";
-                default: return "No active quests or NPC tasks.";
+                case 1: return "The route is loading.";
+                case 2: return "Nothing running alongside right now.";
+                case 3: return "No achievements found.";
+                default: return "Nothing is open right now. New goals appear here as the story unlocks them.";
             }
         }
 
@@ -188,7 +214,15 @@ namespace GKQuestHelper
                     p.GoToResearch(e);
                 by += 40;
             }
-            if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId)))
+            bool isGoal = e.Id != null && e.Id.StartsWith("g_") && e.Badge != "done" && e.Badge != "locked";
+            if (isGoal)
+            {
+                bool cur = s.Active != null && s.Active.Id == e.Id;
+                if (Ledger.GoButton(new Rect(bx, by, 176, 34), cur ? "Guiding you now" : "Guide me through this", 13) && !cur)
+                { Store.Data.ActiveGoal = e.Id.Substring(2); Store.MarkDirty(); p.SetGuide(Plugin.ActiveGuideId); p.RefreshSoon(); }
+                by += 40;
+            }
+            else if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId)))
             {
                 if (Ledger.Button(new Rect(bx, by, 176, 34), guided ? "Stop trail" : "Guide me (trail)", guided ? Ledger.Gold : Ledger.Green, Ledger.Text, 13))
                     p.SetGuide(guided ? null : e.Id);

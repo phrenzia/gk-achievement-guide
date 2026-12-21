@@ -19,18 +19,15 @@ namespace GKQuestHelper
         string _tip;
         Vector2 _dragOff;
 
-        static readonly string[] Tabs = { "All", "Quests", "Heard" };
+        static readonly string[] Tabs = { "Next", "Ongoing", "Route" };
 
         List<Entry> ListFor(Snapshot s, int tab)
         {
             switch (tab)
             {
-                case 1: return s.Quests;
-                case 2: return s.Heard;
-                default:
-                    var soon = s.Heard.Where(h => h.DueDay - s.Day <= 1);
-                    var later = s.Heard.Where(h => h.DueDay - s.Day > 1);
-                    return soon.Concat(s.Quests).Concat(later).ToList();
+                case 1: return s.Ongoing;
+                case 2: return s.Route.Where(e => e.Badge != "done").ToList();
+                default: return s.DoNext;
             }
         }
 
@@ -44,8 +41,8 @@ namespace GKQuestHelper
             {
                 var r = new Rect(x, y, W, 40);
                 Ledger.Window(r);
-                var next = s.DoNext.FirstOrDefault();
-                Ledger.Label(new Rect(x + Pad, y, W - Pad * 2, 40), "> Quests " + s.Quests.Count + (s.Heard.Count > 0 ? "  -  Heard " + s.Heard.Count : "")
+                Entry next = null;
+                Ledger.Label(new Rect(x + Pad, y, W - Pad * 2, 40), "> " + (s.Active != null ? s.Active.Title + ": " + s.Active.Sub : "Achievement Guide")
                     + (next != null ? "  -  Next: " + next.Title : ""), 13, Ledger.Text, FontStyle.Bold, TextAnchor.MiddleLeft);
                 if (Ledger.Click(r) == 1) p.Folded = false;
                 LastRect = r;
@@ -54,8 +51,8 @@ namespace GKQuestHelper
 
             _tip = null;
             float top = y;
-            y = DrawQuests(s, p, x, y);
-            if (p.CfgShowDoNext.Value) y = DrawDoNext(s, p, x, y + 8);
+            y = DrawGuide(s, p, x, y);
+
             LastRect = new Rect(x, top, W, y - top + 4);
             Ledger.Tooltip(_tip);
         }
@@ -74,7 +71,7 @@ namespace GKQuestHelper
 
             // header (drag handle): gold title, count, fold button
             var head = new Rect(ix, cy, iw - 30, 30);
-            Ledger.Label(new Rect(ix + 2, cy, iw - 36, 30), "Quests & Tasks", 18, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+            Ledger.Label(new Rect(ix + 2, cy, iw - 36, 30), "Achievement Route", 18, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
             if (Ledger.Button(new Rect(ix + iw - 26, cy + 4, 26, 22), "-", Ledger.Dark, Ledger.Text, 14)) p.Folded = true;
             HandleDrag(head, p);
             cy += 36;
@@ -93,9 +90,9 @@ namespace GKQuestHelper
             // rows
             if (shown == 0)
             {
-                Ledger.Label(new Rect(ix + 4, cy + 8, iw - 8, RowH - 12), Tab == 2
-                    ? "Nothing heard yet. When an NPC mentions a day, it shows up here."
-                    : "No active quests.", 12, Ledger.Text2, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                Ledger.Label(new Rect(ix + 4, cy + 8, iw - 8, RowH - 12), Tab == 1
+                    ? "Nothing running alongside right now."
+                    : "Every achievement is done.", 12, Ledger.Text2, FontStyle.Normal, TextAnchor.UpperLeft, true);
                 cy += RowH;
             }
             for (int i = 0; i < shown; i++)
@@ -120,6 +117,104 @@ namespace GKQuestHelper
                 Ledger.Fill(new Rect(dr.x + 1, dr.y + 1, 6, 6), d == Page ? Ledger.Title : Ledger.Hex("4A4A52"));
             }
             Ledger.Label(new Rect(startX + dotsW + 6, cy, labelW, 26), "Page " + (Page + 1) + " of " + pages, 12, Ledger.Text2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            return y + h;
+        }
+
+        /// <summary>The Questie-style card: the goal you're on, the one thing to do now, where and when, and the other open goals.</summary>
+        float DrawGuide(Snapshot s, Plugin p, float x, float y)
+        {
+            float pad = Pad, ix = x + pad, iw = W - pad * 2, tw = iw - 20;
+            var e = s.Active;
+            var g = s.ActiveGoal;
+            var st = g != null && g.Steps.Length > 0 ? new GStep { Text = e.StepText, Detail = e.StepDetail } : null;
+            string where = e?.Where;
+            float titleH = e == null ? 0 : Ledger.Height(e.Title, tw, 15, FontStyle.Bold);
+            float stepH = st == null ? 0 : Ledger.Height(st.Text, tw, 14, FontStyle.Bold);
+            float detH = string.IsNullOrEmpty(st?.Detail) ? 0 : Mathf.Min(Ledger.Height(st.Detail, tw, 12), 80);
+            float whereH = string.IsNullOrEmpty(where) ? 0 : Ledger.Height(where, tw, 12, FontStyle.Bold);
+            var others = s.DoNext.Where(o => o != e).Take(4).ToList();
+            float card = e == null ? 48 : 10 + 16 + 4 + titleH + 8 + 6 + 8 + stepH + 6 + (detH > 0 ? detH + 6 : 0) + (whereH > 0 ? whereH + 6 : 0) + 4 + 28 + 10;
+            float h = pad + 30 + 6 + card + (others.Count > 0 ? 10 + 20 + others.Count * 24 : 0) + 24 + pad;
+            var win = new Rect(x, y, W, h);
+            Ledger.Window(win);
+            float cy = y + pad;
+
+            var head = new Rect(ix, cy, iw - 30, 30);
+            Ledger.Label(new Rect(ix + 2, cy, iw - 36, 30), "Achievement Guide", 18, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+            if (Ledger.Button(new Rect(ix + iw - 26, cy + 4, 26, 22), "-", Ledger.Dark, Ledger.Text, 14)) p.Folded = true;
+            HandleDrag(head, p);
+            cy += 36;
+
+            if (e == null)
+            {
+                Ledger.Label(new Rect(ix + 4, cy + 4, iw - 8, 40), "Nothing is open right now. New goals appear here as the story unlocks them.", 12, Ledger.Text2, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                return y + h;
+            }
+
+            var cr = new Rect(ix, cy, iw, card);
+            Ledger.Inset(cr, true);
+            float ty = cy + 10;
+            Ledger.Label(new Rect(ix + 10, ty, tw, 16), e.From, 11, Ledger.Text2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            ty += 20;
+            Ledger.Label(new Rect(ix + 10, ty, tw, titleH), e.Title, 15, Ledger.Yellow, FontStyle.Bold, TextAnchor.UpperLeft, true);
+            ty += titleH + 8;
+            // step progress: one pip per step
+            int n = Math.Max(1, g.Steps.Length);
+            float pipW = (tw - (n - 1) * 3) / n;
+            for (int i = 0; i < n; i++)
+            {
+                var pr = new Rect(ix + 10 + i * (pipW + 3), ty, pipW, 6);
+                Ledger.Fill(pr, Ledger.Outline);
+                Ledger.Fill(new Rect(pr.x + 1, pr.y + 1, pr.width - 2, 4), i < s.ActiveStep ? Ledger.Good : i == s.ActiveStep ? Ledger.Title : Ledger.Hex("4A4A52"));
+            }
+            ty += 14;
+            if (st != null)
+            {
+                Ledger.Label(new Rect(ix + 10, ty, tw, stepH), st.Text, 14, Ledger.Text, FontStyle.Bold, TextAnchor.UpperLeft, true);
+                ty += stepH + 6;
+                if (detH > 0) { Ledger.Label(new Rect(ix + 10, ty, tw, detH), st.Detail, 12, Ledger.Text2, FontStyle.Normal, TextAnchor.UpperLeft, true); ty += detH + 6; }
+                if (whereH > 0) { Ledger.Label(new Rect(ix + 10, ty, tw, whereH), where, 12, e.Urgent ? Ledger.Yellow : Ledger.Hex("E0A060"), FontStyle.Bold, TextAnchor.UpperLeft, true); ty += whereH + 6; }
+            }
+            ty += 4;
+            // controls: trail, back, done, next goal
+            bool trailing = p.GuideId == Plugin.ActiveGuideId && p.TrailOn;
+            if (CanTrack(e) && Ledger.FeetToggle(new Rect(ix + 10, ty + 1, 26, 26), trailing, ref _tip))
+            { if (trailing) p.TrailOn = false; else p.SetGuide(Plugin.ActiveGuideId); }
+            float bx = ix + 44;
+            bool canBack = s.ActiveStep > 0 && Store.Data.DoneAdvice.Contains(Walkthrough.ManualKey(g, s.ActiveStep - 1));
+            if (Ledger.Button(new Rect(bx, ty, 40, 28), "<", Ledger.Dark, Ledger.Text, 13, canBack))
+            { Store.Data.DoneAdvice.Remove(Walkthrough.ManualKey(g, s.ActiveStep - 1)); Store.MarkDirty(); p.RefreshSoon(); }
+            bx += 44;
+            if (Ledger.Button(new Rect(bx, ty, 96, 28), "Step done", Ledger.Green, Ledger.Text, 12, st != null))
+            { Store.Data.DoneAdvice.Add(Walkthrough.ManualKey(g, s.ActiveStep)); Store.MarkDirty(); p.RefreshSoon(); }
+            bx += 100;
+            if (Ledger.Button(new Rect(bx, ty, ix + iw - 10 - bx, 28), "Other goal >", Ledger.Dark, Ledger.Text, 12, s.DoNext.Count > 1))
+            {
+                int i = s.DoNext.IndexOf(e);
+                var nx = s.DoNext[(i + 1) % s.DoNext.Count];
+                Store.Data.ActiveGoal = nx.Id.Substring(2); Store.MarkDirty(); p.SetGuide(Plugin.ActiveGuideId); p.RefreshSoon();
+            }
+            if (Ledger.Click(new Rect(ix, cy, iw, ty - cy)) > 0) p.OpenJournalAt(e);
+            cy += card;
+
+            if (others.Count > 0)
+            {
+                cy += 10;
+                Ledger.Label(new Rect(ix + 2, cy, iw, 20), "Also open now", 13, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+                cy += 20;
+                foreach (var o in others)
+                {
+                    var rr = new Rect(ix, cy, iw, 22);
+                    bool hov = rr.Contains(Event.current.mousePosition);
+                    if (hov) Ledger.Fill(rr, new Color(1, 1, 1, 0.05f));
+                    float bw = Ledger.TextW(o.Badge, 11, FontStyle.Bold) + 14;
+                    Ledger.Chip(ix + iw - bw - 2, cy + 11 - Ledger.ChipH(11) / 2, o.Badge, o.Urgent ? Ledger.Red : Ledger.Hex("3A3B44"), 11);
+                    Ledger.Marquee(new Rect(ix + 4, cy, iw - bw - 12, 22), o.Title, 13, o.Urgent ? Ledger.Yellow : Ledger.Text, FontStyle.Normal, hov, "o:" + o.Id, TextAnchor.MiddleLeft);
+                    if (Ledger.Click(rr) > 0) { Store.Data.ActiveGoal = o.Id.Substring(2); Store.MarkDirty(); p.SetGuide(Plugin.ActiveGuideId); p.RefreshSoon(); }
+                    cy += 24;
+                }
+            }
+            Ledger.Label(new Rect(ix + 2, y + h - pad - 20, iw - 4, 18), p.CfgJournalKey.Value + " journal  -  " + p.CfgGuideKey.Value + " trail  -  " + p.CfgFoldKey.Value + " hide", 11, Ledger.Text2, FontStyle.Normal, TextAnchor.MiddleLeft);
             return y + h;
         }
 

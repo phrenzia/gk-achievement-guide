@@ -45,6 +45,7 @@ namespace GKQuestHelper
         public string TargetObjId;
         public bool NoWalk;          // e.g. research: open the tech tree, nothing to walk to
         public string TechId;        // research: the tech to open in the game's research screen
+        public string StepText, StepDetail; // guide goals: the current step, resolved
 
         public int DueDay = -1;      // absolute game day, for heard events
         public float Score;          // used by the advisor to sort Do Next
@@ -72,6 +73,7 @@ namespace GKQuestHelper
         public List<string> Pinned = new List<string>();
         public List<string> SkippedAdvice = new List<string>();
         public List<string> DoneAdvice = new List<string>();
+        public string ActiveGoal;   // the achievement goal the guide is walking you through (null = first open one)
         public List<Sighting> Sightings = new List<Sighting>();
     }
 }

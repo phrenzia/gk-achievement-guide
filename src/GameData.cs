@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using UnityEngine;
 
 namespace GKQuestHelper
 {
@@ -14,12 +15,18 @@ namespace GKQuestHelper
         public List<Entry> Heard = new List<Entry>();
         public List<Entry> Research = new List<Entry>();     // available to buy now (affordable or not)
         public List<Entry> Achievements = new List<Entry>(); // in progress
-        public List<Entry> DoNext = new List<Entry>();
+        public List<Entry> DoNext = new List<Entry>();        // the route's next steps
+        public List<Entry> Route = new List<Entry>();         // every route step, in order
+        public List<Entry> Ongoing = new List<Entry>();       // counted achievements + research you can do now
+        public List<Entry> AllAch = new List<Entry>();        // all achievements
+        public Entry Active;                                  // the goal the guide is walking you through
+        public Goal ActiveGoal;
+        public int ActiveStep;
         public List<VisitorInfo> Visitors = new List<VisitorInfo>(); // weekly NPCs you've met
         public bool Ok;
 
-        public IEnumerable<Entry> All => Quests.Concat(Heard).Concat(Research).Concat(Achievements).Concat(DoNext);
-        public Entry Find(string id) => id == null ? null : All.FirstOrDefault(e => e.Id == id);
+        public IEnumerable<Entry> All => DoNext.Concat(Route).Concat(Ongoing).Concat(AllAch).Concat(Quests).Concat(Heard).Concat(Research);
+        public Entry Find(string id) => id == null ? null : id == Plugin.ActiveGuideId ? Active : All.FirstOrDefault(e => e.Id == id);
     }
 
     public class VisitorInfo { public string NpcId, Name, ZoneId; public int Sin; }
@@ -58,7 +65,9 @@ namespace GKQuestHelper
             Safe("visitors", () => ReadVisitors(save, s));
             Safe("research", () => ReadResearch(save, s));
             Safe("achievements", () => ReadAchievements(save, s));
-            Safe("advisor", () => s.DoNext = Advisor.Build(s));
+            Safe("route", () => GKQuestHelper.Route.Build(s));
+            // the step-by-step guide replaces the route's Do Next / Route lists
+            Safe("guide", () => { s.DoNext = new List<Entry>(); s.Route = new List<Entry>(); Walkthrough.Build(s); });
 
             // pinned entries float to the top of the quest list
             s.Quests = s.Quests.OrderByDescending(e => Store.IsPinned(e.Id)).ToList();
@@ -311,9 +320,79 @@ namespace GKQuestHelper
 
         // ---------- world targets ----------
 
+        // NPCs who aren't around are parked in a hidden strip of the map; send the trail to where they turn up instead
+        static readonly Dictionary<string, string> NpcLandmark = new Dictionary<string, string>
+        {
+            { "npc_merchant", "Tavern" }, { "npc_actress", "Tavern" }, { "npc_actor", "Tavern" }, { "npc_tavern owner", "Tavern" },
+            { "npc_mrs chain", "Tavern" }, { "npc_engineer", "Tavern" }, { "npc_potter", "Tavern" }, { "npc_carpenter", "Tavern" },
+            { "npc_inquisitor", "witch_pylon" }, { "npc_bishop", "church_0" }, { "npc_astrologer", "garden_empty" }, { "npc_light_keeper", "garden_empty" },
+            { "npc_witch", "swamp_fishing_spot" }, { "npc_hunchback", "npc_guard_6" }, { "npc_blacksmith", "tag:grinder_bs" }, { "npc_miller", "mill_broken_obj" },
+            { "npc_marquis_teodoro_jr", "refugee_camp_tent_1" }, { "npc_master_alarich", "refugee_camp_tent_2" }, { "npc_vampire_carl", "refugee_builddesk" },
+            { "npc_refugee_cook", "refugee_builddesk" }, { "npc_refugee_coffin_maker", "refugee_builddesk" }, { "npc_refugee_tanner", "refugee_builddesk" },
+            { "npc_refugee_moneylender", "refugee_builddesk" }, { "npc_shepherds_wife", "npc_shepherd" }, { "npc_alice", "npc_farmer" },
+            { "npc_farmers son", "npc_farmer" }, { "npc_ghost", "players_tavern_builddesk" }, { "npc_beekeeper", "beegarden_table_broken" },
+            { "talking_skull", "crafting_skull_3" }, { "npc_euric", "morgue_1" }, { "npc_smiler", "morgue_1" }, { "npc_cultist", "morgue_1" },
+        };
+
+        // indoor areas live below the outdoor map; from outside, aim for the way in
+        static readonly Dictionary<string, string> ZoneEntrance = new Dictionary<string, string>
+        {
+            { "tavern", "Tavern" }, { "church", "church_0" }, { "home", "house_1" }, { "alarich_tent_inside", "refugee_camp_tent_2" },
+            { "morgue", "morgue_1" }, { "souls", "morgue_1" }, { "euric_room", "morgue_1" }, { "alchemy", "morgue_1" },
+            { "cellar", "morgue_1" }, { "cellar_storage", "morgue_1" }, { "sacrifice", "morgue_1" },
+        };
+
+        const float IndoorY = -5800f;
+
+        static bool Parked(Vector2 p) => p.x > 12700 && p.x < 16500 && p.y > -6500 && p.y < -5900;
+
+        static WorldGameObject Find(string target)
+        {
+            if (string.IsNullOrEmpty(target)) return null;
+            if (target.StartsWith("tag:")) return WorldMap.GetWorldGameObjectByCustomTag(target.Substring(4), true);
+            var list = WorldMap.GetWorldGameObjectsByObjId(target);
+            if (list == null || list.Count == 0) return null;
+            var me = MainGame.me.player.pos;
+            return list.Where(x => x != null && !x.is_removed).OrderBy(x => (x.pos - me).sqrMagnitude).FirstOrDefault();
+        }
+
+        /// <summary>The real object, or a stand-in when the NPC is away or the place is indoors and you're outside.</summary>
+        static WorldGameObject Reachable(WorldGameObject w)
+        {
+            if (w == null) return null;
+            var me = MainGame.me.player.pos;
+            bool parked = Parked(w.pos);
+            bool indoorsFromOutside = w.pos.y < IndoorY && me.y > IndoorY;
+            if (!parked && !indoorsFromOutside) return w;
+            if (NpcLandmark.TryGetValue(w.obj_id, out var lm))
+            {
+                var l = Find(lm);
+                if (l != null && !Parked(l.pos) && !(l.pos.y < IndoorY && me.y > IndoorY)) return l;
+            }
+            string zone = null;
+            try { zone = w.GetMyWorldZoneId(); } catch { }
+            if (!string.IsNullOrEmpty(zone) && ZoneEntrance.TryGetValue(zone, out var door))
+            {
+                var d = Find(door);
+                if (d != null) return d;
+            }
+            return parked ? null : w;
+        }
+
         public static WorldGameObject ResolveTarget(Entry e)
         {
             if (e == null || e.NoWalk || !InGame) return null;
+            try
+            {
+                var r = Reachable(ResolveRaw(e));
+                if (r != null) return r;
+            }
+            catch { }
+            return null;
+        }
+
+        static WorldGameObject ResolveRaw(Entry e)
+        {
             try
             {
                 if (!string.IsNullOrEmpty(e.TargetCustomTag))

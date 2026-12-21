@@ -61,5 +61,137 @@ namespace GKQuestHelper
             }
             catch (Exception e) { Plugin.Log.LogWarning("Text dump failed: " + e.Message); }
         }
+
+        static bool _worldDone;
+        static float _worldAt = -1f;
+
+        /// <summary>
+        /// Once per session, a few seconds after a save loads: world objects (ids, names, zones, positions), every NPC task
+        /// and its state, quests, techs, crafts, zones and dialogue flags, to BepInEx/config/GKQuestHelper/world_dump.txt.
+        /// Used to point the achievement guide at real places and to know what the story has unlocked.
+        /// </summary>
+        public static void DumpWorldOnce()
+        {
+            if (_worldDone || !MainGame.game_started || MainGame.me?.save == null) return;
+            if (_worldAt < 0) { _worldAt = UnityEngine.Time.unscaledTime + 6f; return; }
+            if (UnityEngine.Time.unscaledTime < _worldAt) return;
+            _worldDone = true;
+            try
+            {
+                var save = MainGame.me.save;
+                var sb = new StringBuilder();
+                Func<string, string> L = k => { try { var v = GJL.L(k); return v == k ? "" : (v ?? "").Replace("\n", " "); } catch { return ""; } };
+
+                sb.Append("## day ").Append(save.day).Append('\n');
+                sb.Append("## player zone ").Append(SafeZone(MainGame.me.player)).Append('\n');
+
+                sb.Append("\n## world objects: obj_id | name | count | zones | custom tags | first pos\n");
+                var objs = WorldMap.objs.Where(o => o != null && !o.is_removed && !string.IsNullOrEmpty(o.obj_id)).ToList();
+                foreach (var g in objs.GroupBy(o => o.obj_id).OrderBy(g => g.Key))
+                {
+                    var list = g.ToList();
+                    var tags = list.Select(o => o.custom_tag).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(8).ToList();
+                    if (list.Count > 25 && tags.Count == 0) { sb.Append(g.Key).Append(" | ").Append(L(g.Key)).Append(" | ").Append(list.Count).Append(" | (many)\n"); continue; }
+                    var zones = list.Select(SafeZone).Distinct().Take(6);
+                    var p = list[0].pos;
+                    sb.Append(g.Key).Append(" | ").Append(L(g.Key)).Append(" | ").Append(list.Count).Append(" | ").Append(string.Join(",", zones))
+                      .Append(" | ").Append(string.Join(",", tags)).Append(" | ").Append((int)p.x).Append(',').Append((int)p.y).Append('\n');
+                }
+
+                sb.Append("\n## npc tasks: npc | task | state | text\n");
+                foreach (var npc in save.known_npcs.npcs)
+                    foreach (var t in npc.tasks)
+                        sb.Append(npc.npc_id).Append(" | ").Append(t.id).Append(" | ").Append(t.state).Append(" | ").Append(L("task_" + t.id)).Append('\n');
+
+                var qs = save.quests;
+                foreach (var f in new[] { "_succed_quests", "_failed_quests", "_executed_quests" })
+                {
+                    var l = AccessTools.Field(typeof(QuestSystem), f)?.GetValue(qs) as System.Collections.Generic.List<string>;
+                    sb.Append("\n## quests ").Append(f).Append(" (").Append(l?.Count ?? 0).Append(")\n").Append(string.Join(", ", l ?? new System.Collections.Generic.List<string>())).Append('\n');
+                }
+                sb.Append("\n## current quests\n").Append(string.Join(", ", qs.GetCurrentQuests().Select(q => q?.definition?.id))).Append('\n');
+                sb.Append("\n## all quest definitions: id | visible | arrow tag | arrow obj | start keys\n");
+                foreach (var q in GameBalance.me.quests_data)
+                    sb.Append(q.id).Append(" | ").Append(q.quest_visible).Append(" | ").Append(q.arrow_wgo_custom_tag).Append(" | ").Append(q.arrow_wgo_obj_id)
+                      .Append(" | ").Append(string.Join(",", q.start_key ?? new System.Collections.Generic.List<string>())).Append('\n');
+
+                sb.Append("\n## unlocked techs\n").Append(string.Join(", ", save.unlocked_techs)).Append('\n');
+                sb.Append("\n## all techs: id | name | state | parents\n");
+                foreach (var t in GameBalance.me.techs_data)
+                {
+                    string st; try { st = t.GetState().ToString(); } catch { st = "?"; }
+                    sb.Append(t.id).Append(" | ").Append(L(t.id)).Append(" | ").Append(st).Append(" | ").Append(string.Join(",", (t.parents ?? new System.Collections.Generic.List<TechDefinition>()).Where(x => x != null).Select(x => x.id))).Append('\n');
+                }
+                sb.Append("\n## known zones\n").Append(string.Join(", ", save.known_world_zones)).Append('\n');
+                sb.Append("\n## unlocked phrases (dialogue flags)\n").Append(string.Join(", ", save.unlocked_phrases)).Append('\n');
+                sb.Append("\n## unlocked crafts\n").Append(string.Join(", ", save.unlocked_crafts)).Append('\n');
+                sb.Append("\n## one-time crafts done\n").Append(string.Join(", ", save.completed_one_time_crafts)).Append('\n');
+                sb.Append("\n## player inventory\n").Append(string.Join(", ", MainGame.me.player.data.inventory.Where(i => i != null && !i.IsEmpty()).Select(i => i.id + "x" + i.value))).Append('\n');
+
+                var dir = Path.Combine(BepInEx.Paths.ConfigPath, "GKQuestHelper");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, "world_dump.txt");
+                File.WriteAllText(path, sb.ToString());
+                Plugin.Log.LogInfo("Wrote world dump (" + objs.Count + " objects) to " + path);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("World dump failed: " + e); }
+        }
+
+        static string SafeZone(WorldGameObject o) { try { return o.GetMyWorldZoneId() ?? ""; } catch { return ""; } }
+
+        static bool _achDone;
+
+        /// <summary>
+        /// Once per session, after a save is loaded: every achievement's id, Steam name and description,
+        /// unlock condition, counter and this save's progress, to BepInEx/config/GKQuestHelper/achievements_dump.txt.
+        /// </summary>
+        public static void DumpAchievementsOnce()
+        {
+            if (_achDone || !MainGame.game_started || MainGame.me?.save?.achievements == null) return;
+            _achDone = true;
+            try
+            {
+                var sys = MainGame.me.save.achievements;
+                var full = AccessTools.Field(typeof(AchievementsSystem), "_completed_fully")?.GetValue(sys) as System.Collections.Generic.List<string>;
+                var part = AccessTools.Field(typeof(AchievementsSystem), "_completed")?.GetValue(sys) as System.Collections.Generic.List<string>;
+                var nums = AccessTools.Field(typeof(AchievementsSystem), "_completed_n")?.GetValue(sys) as System.Collections.Generic.List<int>;
+                bool steam = false;
+                try { steam = SteamManager.Initialized; } catch { }
+                var sb = new StringBuilder();
+                sb.Append("# id | steam name | steam desc | hidden | steam achieved | save done | progress/counter | start keys | success expr\n");
+                foreach (var a in GameBalance.me.achievements_data)
+                {
+                    string name = "", desc = "", hidden = "", got = "";
+                    if (steam)
+                    {
+                        try
+                        {
+                            name = Steamworks.SteamUserStats.GetAchievementDisplayAttribute(a.id, "name");
+                            desc = Steamworks.SteamUserStats.GetAchievementDisplayAttribute(a.id, "desc");
+                            hidden = Steamworks.SteamUserStats.GetAchievementDisplayAttribute(a.id, "hidden");
+                            if (Steamworks.SteamUserStats.GetAchievement(a.id, out bool g)) got = g ? "yes" : "no";
+                        }
+                        catch { }
+                    }
+                    int n = 0;
+                    if (part != null && nums != null) { int i = part.IndexOf(a.id); if (i >= 0 && i < nums.Count) n = nums[i]; }
+                    var exprs = string.Join(" && ", (a.success_expressions ?? new System.Collections.Generic.List<SmartExpression>())
+                        .Where(x => x != null && x.has_expression).Select(x => x.GetRawExpressionString()));
+                    if (a.success_trigger != null && a.success_trigger.has_expression)
+                        exprs = (exprs.Length > 0 ? exprs + " ; " : "") + "trigger: " + a.success_trigger.GetRawExpressionString();
+                    sb.Append(a.id).Append(" | ").Append(name).Append(" | ").Append(desc).Append(" | ").Append(hidden)
+                      .Append(" | ").Append(got).Append(" | ").Append(full != null && full.Contains(a.id) ? "yes" : "no")
+                      .Append(" | ").Append(n).Append('/').Append(a.counter)
+                      .Append(" | ").Append(string.Join(",", a.start_key ?? new System.Collections.Generic.List<string>()))
+                      .Append(" | ").Append(exprs.Replace("\n", " ")).Append('\n');
+                }
+                var dir = Path.Combine(BepInEx.Paths.ConfigPath, "GKQuestHelper");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, "achievements_dump.txt");
+                File.WriteAllText(path, sb.ToString());
+                Plugin.Log.LogInfo("Wrote " + GameBalance.me.achievements_data.Count + " achievements to " + path + (steam ? "" : " (Steam not ready: no names)"));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Achievement dump failed: " + e.Message); }
+        }
     }
 }

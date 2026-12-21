@@ -35,7 +35,8 @@ namespace GKQuestHelper
         public ConfigEntry<KeyCode> CfgJournalKey, CfgGuideKey, CfgFoldKey;
 
         public Snapshot Snap = new Snapshot();
-        public string GuideId;
+        public const string ActiveGuideId = "g_active";
+        public string GuideId = ActiveGuideId;   // by default the trail follows the guide's current step
         public bool Folded, Hidden, TrailOn = true, TypingInNotes;
 
         readonly Overlay _overlay = new Overlay();
@@ -79,6 +80,7 @@ namespace GKQuestHelper
         {
             if (!CfgEnabled.Value) return;
             if (Time.unscaledTime > 8f) Diagnostics.DumpLanguageOnce();
+            if (CfgDumpText.Value) { Diagnostics.DumpAchievementsOnce(); Diagnostics.DumpWorldOnce(); }
             if (!GameData.InGame) { if (_journal.Open) _journal.Open = false; return; }
 
             if (!TypingInNotes)
