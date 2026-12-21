@@ -141,7 +141,7 @@ namespace GKQuestHelper
                 var pinR = new Rect(center.x - pin / 2, center.y - rad * 0.75f - pin - 34 * ui, pin, pin);
                 Ledger.Tint(new Rect(pinR.x - 2, pinR.y - 2, pinR.width + 4, pinR.height + 4), Ledger.Circle, Ledger.Edge);
                 Ledger.Tint(pinR, Ledger.Circle, c);
-                Ledger.Label(pinR, e.Kind == EntryKind.Heard ? "!" : e.Kind == EntryKind.NpcTask ? "\u263A" : "\u2605", Mathf.RoundToInt(14 * ui), Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
+                Ledger.Label(pinR, e.Kind == EntryKind.Heard ? "!" : e.Kind == EntryKind.NpcTask ? "?" : "*", Mathf.RoundToInt(14 * ui), Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
                 Tag(new Vector2(center.x, pinR.yMax + 4 * ui), label, ui, TextAnchor.UpperCenter);
             }
             else
@@ -185,9 +185,7 @@ namespace GKQuestHelper
         static void Tag(Vector2 at, string text, float ui, TextAnchor anchor)
         {
             int fs = Mathf.RoundToInt(12 * ui);
-            var st = Ledger.S(fs, Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
-            var size = st.CalcSize(new GUIContent(text));
-            float w = size.x + 14 * ui, h = size.y + 6 * ui;
+            float w = Ledger.TextW(text, fs, FontStyle.Bold) + 18 * ui, h = Ledger.Height(text, 9999, fs, FontStyle.Bold) + 12 * ui;
             float x = at.x - w / 2, y = at.y;
             switch (anchor)
             {
@@ -198,9 +196,8 @@ namespace GKQuestHelper
             x = Mathf.Clamp(x, 4, Screen.width - w - 4);
             y = Mathf.Clamp(y, 4, Screen.height - h - 4);
             var r = new Rect(x, y, w, h);
-            Ledger.Fill(r, Ledger.Edge);
-            Ledger.Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Ledger.Parchment);
-            GUI.Label(r, text, st);
+            if (!GameArt.Sliced(r, "button_border", 3, 3, 3, 3)) { Ledger.Fill(r, Ledger.Edge); Ledger.Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Ledger.Slate); }
+            Ledger.Label(r, text, fs, Ledger.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
     }
 }

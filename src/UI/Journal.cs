@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace GKQuestHelper
 {
-    /// <summary>Board E: the full "Keeper's Journal", opened with a hotkey (J by default).</summary>
+    /// <summary>Board E: the full "Keeper's Journal", opened with a hotkey (J by default). Dark game window, parchment page.</summary>
     public class Journal
     {
         public const float VW = 1280, VH = 880;
@@ -41,73 +41,84 @@ namespace GKQuestHelper
         /// <summary>Draws in a 1280x880 virtual canvas; the caller sets GUI.matrix.</summary>
         public void Draw(Snapshot s, Plugin p)
         {
-            // dim the game behind the book
-            Ledger.Fill(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.55f));
+            // dim the game behind the window
+            Ledger.Fill(new Rect(-2000, -2000, 6000, 6000), new Color(0, 0, 0, 0.6f));
             var book = new Rect(80, 48, 1120, 784);
-            Ledger.Card(book, Ledger.Dark);
+            Ledger.Window(book);
+            // the game's little ornament on the top edge
+            var deco = GameArt.SpriteSize("main_window_decore") * GameArt.Unit;
+            if (deco.x > 0) GameArt.Whole(new Rect(book.center.x - deco.x / 2f, book.y - deco.y * 0.45f, deco.x, deco.y), "main_window_decore");
 
-            // header
-            float hx = book.x + 20, hy = book.y + 14;
-            Ledger.Label(new Rect(hx, hy, 260, 36), "Keeper's Journal", 26, Ledger.Parchment, FontStyle.Bold, TextAnchor.MiddleLeft);
-            float tx = hx + 270;
+            float pad = Mathf.Max(14f, Ledger.Margin + 6f);
+            float hx = book.x + pad, hy = book.y + pad;
+            float bw = book.width - pad * 2;
+
+            // header bar: title, tabs, day, close
+            var bar = new Rect(hx, hy, bw, 42);
+            Ledger.Strip(bar);
+            const string jt = "Keeper's Journal";
+            float jw = Ledger.TextW(jt, 24, FontStyle.Bold) + 8;
+            Ledger.Label(new Rect(hx + 14, hy, jw, 42), jt, 24, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+            float tx = hx + 14 + jw + 18;
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var label = Tabs[i] + " " + ListFor(s, i).Count;
-                float w = Ledger.S(14, Color.white, FontStyle.Bold).CalcSize(new GUIContent(label)).x + 24;
-                bool on = Tab == i;
-                if (Ledger.Button(new Rect(tx, hy, w, 36), label, on ? Ledger.Parchment : Ledger.Hex("2A2118"), on ? Ledger.Ink : Ledger.Parchment, 14))
+                float w = Ledger.TextW(label, 14, FontStyle.Bold) + 26;
+                if (Ledger.Tab(new Rect(tx, hy + 5, w, 32), label, Tab == i, 14))
                 { Tab = i; SelId = null; _listScroll = Vector2.zero; }
                 tx += w + 4;
             }
-            Ledger.Label(new Rect(book.xMax - 260, hy, 150, 36), "Day " + s.Day + " · " + Week.SinWords[Week.SinOfDay(s.Day)], 13, Ledger.Hex("CDBE9E"), FontStyle.Normal, TextAnchor.MiddleRight);
-            if (Ledger.Button(new Rect(book.xMax - 100, hy, 80, 36), p.CfgJournalKey.Value + " / Esc", Ledger.Parchment, Ledger.Ink, 13)) Open = false;
+            Ledger.Label(new Rect(bar.xMax - 290, hy, 170, 42), "Day " + s.Day + "  -  " + Week.SinWords[Week.SinOfDay(s.Day)], 13, Ledger.Hex("F1E2C2"), FontStyle.Bold, TextAnchor.MiddleRight);
+            if (Ledger.Button(new Rect(bar.xMax - 108, hy + 6, 100, 30), "Close (" + p.CfgJournalKey.Value + ")", Ledger.Red, Ledger.Text, 13)) Open = false;
 
             var list = ListFor(s, Tab);
             var sel = list.FirstOrDefault(e => e.Id == SelId) ?? list.FirstOrDefault();
             SelId = sel?.Id;
 
-            float py = hy + 46, ph = book.yMax - 14 - py;
-            DrawLeft(s, p, list, sel, new Rect(book.x + 14, py, 400, ph));
-            DrawRight(s, p, sel, new Rect(book.x + 420, py, book.width - 434, ph));
+            float py = hy + 52, ph = book.yMax - pad - py;
+            DrawLeft(s, p, list, sel, new Rect(hx, py, 400, ph));
+            DrawRight(s, p, sel, new Rect(hx + 410, py, bw - 410, ph));
             Click(new Rect(-2000, -2000, 6000, 6000)); // swallow leftover clicks so they don't reach the game
         }
 
         void DrawLeft(Snapshot s, Plugin p, List<Entry> list, Entry sel, Rect r)
         {
-            Ledger.Fill(r, Ledger.Parchment);
-            float calH = 128;
-            var listRect = new Rect(r.x + 14, r.y + 14, r.width - 28, r.height - 28 - calH - 10);
-            float rowH = 56, inner = Math.Max(listRect.height, list.Count * (rowH + 4));
-            _listScroll = GUI.BeginScrollView(listRect, _listScroll, new Rect(0, 0, listRect.width - 16, inner), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            float calH = 134;
+            var listRect = new Rect(r.x, r.y, r.width, r.height - calH - 10);
+            float rowH = 58, inner = Math.Max(listRect.height, list.Count * (rowH + 4));
+            _listScroll = Ledger.BeginScroll(listRect, _listScroll, new Rect(0, 0, listRect.width - 14, inner));
             if (list.Count == 0)
-                Ledger.Label(new Rect(0, 4, listRect.width - 16, 60), EmptyText(), 13, Ledger.Ink2, FontStyle.Italic, TextAnchor.UpperLeft, true);
-            float y = 0, w = listRect.width - 18;
+                Ledger.Label(new Rect(6, 6, listRect.width - 24, 60), EmptyText(), 13, Ledger.Text2, FontStyle.Normal, TextAnchor.UpperLeft, true);
+            float y = 0, w = listRect.width - 14;
             foreach (var e in list)
             {
                 var row = new Rect(0, y, w, rowH);
                 bool on = sel != null && e.Id == sel.Id;
-                Ledger.Fill(row, on ? Ledger.Dark : Ledger.Rule);
-                Ledger.Fill(new Rect(row.x + 1, row.y + 1, row.width - 2, row.height - 2), on ? Ledger.Hex("F7F0DF") : (row.Contains(Event.current.mousePosition) ? Ledger.Parchment2 : Ledger.Parchment));
-                Ledger.Tint(new Rect(10, y + rowH / 2 - 5, 10, 10), Ledger.Circle, Ledger.KindColor(e.Kind, e.Tag));
+                bool hover = row.Contains(Event.current.mousePosition);
+                Ledger.Inset(row, on);
+                if (hover && !on) Ledger.Fill(new Rect(row.x + 2, row.y + 2, row.width - 4, row.height - 4), new Color(1, 1, 1, 0.05f));
+                var kc = Ledger.KindColor(e.Kind, e.Tag);
+                var dot = new Rect(12, y + rowH / 2 - 6, 12, 12);
+                Ledger.Fill(dot, Ledger.Outline);
+                Ledger.Fill(new Rect(dot.x + 1, dot.y + 1, 10, 10), kc);
+                Ledger.Fill(new Rect(dot.x + 1, dot.y + 1, 10, 1), Color.Lerp(kc, Color.white, 0.35f));
                 float bw = 0, gw = 0;
                 bool goClicked = false;
                 if (!string.IsNullOrEmpty(e.TechId))
                 {
-                    gw = 40;
-                    var gr = new Rect(w - gw - 6, y + rowH / 2 - 13, gw, 26);
-                    if (Ledger.Button(gr, "Go \u203A", Ledger.Blue, Ledger.Parchment2, 12)) goClicked = true;
+                    gw = 62;
+                    var gr = new Rect(w - gw - 8, y + rowH / 2 - 15, gw, 30);
+                    if (Ledger.GoButton(gr, "Go", 12)) goClicked = true;
                     gw += 6;
                 }
                 if (!string.IsNullOrEmpty(e.Badge))
                 {
-                    bw = Ledger.S(12, Color.white, FontStyle.Bold).CalcSize(new GUIContent(e.Badge)).x + 12;
-                    var br = new Rect(w - gw - bw - 8, y + rowH / 2 - 10, bw, 20);
-                    Ledger.Fill(br, e.Urgent ? Ledger.Red : Ledger.TabBg);
-                    Ledger.Label(br, e.Badge, 12, e.Urgent ? Ledger.Parchment2 : Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
+                    bw = Ledger.TextW(e.Badge, 11, FontStyle.Bold) + 14;
+                    Ledger.Chip(w - gw - bw - 10, y + rowH / 2 - Ledger.ChipH(11) / 2, e.Badge, e.Urgent ? Ledger.Red : Ledger.Hex("3A3B44"), 11);
                 }
-                string title = (Store.IsPinned(e.Id) ? "\u2605 " : "") + e.Title;
-                Ledger.Label(new Rect(30, y + 8, w - 46 - bw - gw, 20), title, 15, Ledger.Ink, FontStyle.Bold);
-                Ledger.Label(new Rect(30, y + 30, w - 46 - bw - gw, 18), e.Sub, 12, Ledger.Ink2);
+                string title = (Store.IsPinned(e.Id) ? "* " : "") + e.Title;
+                Ledger.Marquee(new Rect(34, y + 9, w - 50 - bw - gw, 20), title, 14, on ? Ledger.Yellow : Ledger.Text, FontStyle.Bold, hover, "jt:" + e.Id);
+                Ledger.Marquee(new Rect(34, y + 32, w - 50 - bw - gw, 18), e.Sub, 12, Ledger.Text2, FontStyle.Normal, hover, "js:" + e.Id);
                 if (goClicked) p.GoToResearch(e);
                 else if (Ledger.Click(row) > 0) { SelId = e.Id; _detailScroll = Vector2.zero; }
                 y += rowH + 4;
@@ -115,31 +126,31 @@ namespace GKQuestHelper
             GUI.EndScrollView();
 
             // this week: today + next 5 days, with heard events
-            float cy = r.yMax - 14 - calH;
-            Ledger.HLine(r.x + 14, cy, r.width - 28, Ledger.Rule);
-            Ledger.Label(new Rect(r.x + 14, cy + 6, 200, 22), "This Week", 17, Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleLeft);
-            float cw = (r.width - 28 - 5 * 4) / 6f;
+            float cy = r.yMax - calH;
+            Ledger.Sep(r.x, cy - 4, r.width);
+            Ledger.Label(new Rect(r.x + 2, cy + 2, 200, 26), "This Week", 17, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+            float cw = (r.width - 5 * 4) / 6f;
             for (int i = 0; i < 6; i++)
             {
                 int day = s.Day + i;
-                var cell = new Rect(r.x + 14 + i * (cw + 4), cy + 34, cw, calH - 38);
-                Ledger.Fill(cell, i == 0 ? Ledger.Rust : Ledger.Rule);
-                Ledger.Fill(new Rect(cell.x + 1, cell.y + 1, cell.width - 2, cell.height - 2), i == 0 ? Ledger.Hex("F7F0DF") : Ledger.Hex("E2D4B4"));
-                Ledger.Label(new Rect(cell.x, cell.y + 4, cell.width, 16), i == 0 ? "Today" : Week.SinWords[Week.SinOfDay(day)], 11, Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
-                float ey = cell.y + 22;
+                var cell = new Rect(r.x + i * (cw + 4), cy + 32, cw, calH - 34);
+                Ledger.Inset(cell, i == 0);
+                Ledger.Label(new Rect(cell.x, cell.y + 5, cell.width, 16), i == 0 ? "Today" : Week.SinWords[Week.SinOfDay(day)], 11, i == 0 ? Ledger.Yellow : Ledger.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+                float ey = cell.y + 25;
                 var items = new List<(string label, Color color, int tab, string id)>();
-                foreach (var h in s.Heard.Where(h => h.DueDay == day)) items.Add((h.Title, Ledger.Purple, 1, h.Id));
+                foreach (var h in s.Heard.Where(h => h.DueDay == day)) items.Add((h.Title, Ledger.KindColor(EntryKind.Heard), 1, h.Id));
                 foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
-                    if (q.Steps.Any(x => !x.Done && x.DueDay == day)) items.Add((q.Title, Ledger.Rust, 0, q.Id));
+                    if (q.Steps.Any(x => !x.Done && x.DueDay == day)) items.Add((q.Title, Ledger.KindColor(EntryKind.NpcTask), 0, q.Id));
                 foreach (var v in s.Visitors.Where(v => v.Sin == Week.SinOfDay(day)))
-                    if (!items.Any(x => x.label == v.Name)) items.Add((v.Name, Ledger.Green, -1, null));
+                    if (!items.Any(x => x.label == v.Name)) items.Add((v.Name, Ledger.KindColor(EntryKind.Quest), -1, null));
                 foreach (var it in items.Take(3))
                 {
-                    var er = new Rect(cell.x + 3, ey, cell.width - 6, 18);
-                    Ledger.Fill(er, it.color);
-                    Ledger.Label(new Rect(er.x + 3, er.y, er.width - 4, er.height), it.label, 10, Ledger.Parchment2, FontStyle.Normal, TextAnchor.MiddleLeft);
+                    var er = new Rect(cell.x + 4, ey, cell.width - 8, 19);
+                    Ledger.Fill(er, Ledger.Outline);
+                    Ledger.Fill(new Rect(er.x + 1, er.y + 1, er.width - 2, er.height - 2), it.color);
+                    Ledger.Label(new Rect(er.x + 4, er.y, er.width - 6, er.height), it.label, 10, Ledger.Text, FontStyle.Normal, TextAnchor.MiddleLeft);
                     if (it.tab >= 0 && Ledger.Click(er) > 0) { Tab = it.tab; SelId = it.id; }
-                    ey += 21;
+                    ey += 22;
                 }
             }
         }
@@ -158,40 +169,40 @@ namespace GKQuestHelper
 
         void DrawRight(Snapshot s, Plugin p, Entry e, Rect r)
         {
-            Ledger.Fill(r, Ledger.PageRight);
+            Ledger.Paper(r);
             if (e == null) return;
-            float x = r.x + 22, w = r.width - 44, y = r.y + 18;
+            float x = r.x + 28, w = r.width - 56, y = r.y + 24;
 
             // kind chip + from
             float cw = Ledger.Chip(x, y, KindLabel(e), Ledger.KindColor(e.Kind, e.Tag), 12);
-            Ledger.Label(new Rect(x + cw + 8, y, w - cw - 8, 18), e.From, 13, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
-            y += 24;
+            Ledger.Label(new Rect(x + cw + 10, y, w - cw - 10, Ledger.ChipH(12)), e.From, 13, Ledger.PInk2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            y += Ledger.ChipH(12) + 12;
 
             // buttons (right side of header)
-            float bx = r.xMax - 22 - 170;
+            float bx = r.xMax - 28 - 176;
             float by = y;
             bool guided = p.GuideId == e.Id;
             if (!string.IsNullOrEmpty(e.TechId))
             {
-                if (Ledger.Button(new Rect(bx, by, 170, 36), "Show in research \u203A", Ledger.Blue, Ledger.Parchment2, 14))
+                if (Ledger.GoButton(new Rect(bx, by, 176, 34), "Show in research", 13))
                     p.GoToResearch(e);
                 by += 40;
             }
             if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId)))
             {
-                if (Ledger.Button(new Rect(bx, by, 170, 36), guided ? "Stop trail" : "Guide me (trail)", Ledger.Dark, Ledger.Parchment, 14))
+                if (Ledger.Button(new Rect(bx, by, 176, 34), guided ? "Stop trail" : "Guide me (trail)", guided ? Ledger.Gold : Ledger.Green, Ledger.Text, 13))
                     p.SetGuide(guided ? null : e.Id);
                 by += 40;
             }
             if (e.Kind == EntryKind.Quest || e.Kind == EntryKind.NpcTask || e.Kind == EntryKind.Heard)
             {
-                if (Ledger.Button(new Rect(bx, by, 170, 36), Store.IsPinned(e.Id) ? "Unpin" : "Pin to overlay", Ledger.TabBg, Ledger.Ink, 14))
+                if (Ledger.Button(new Rect(bx, by, 176, 34), Store.IsPinned(e.Id) ? "Unpin" : "Pin to overlay", Ledger.Dark, Ledger.Text, 13))
                     { Store.TogglePin(e.Id); p.RefreshSoon(); }
                 by += 40;
             }
             if (e.Kind == EntryKind.Heard)
             {
-                if (Ledger.Button(new Rect(bx, by, 170, 32), "Dismiss", Ledger.TabBg, Ledger.Ink, 13))
+                if (Ledger.Button(new Rect(bx, by, 176, 30), "Dismiss", Ledger.Dark, Ledger.Text, 12))
                 {
                     var h = Store.Data.Heard.FirstOrDefault(x2 => x2.Id == e.Id);
                     if (h != null) { h.Dismissed = true; Store.MarkDirty(); p.RefreshSoon(); }
@@ -200,97 +211,102 @@ namespace GKQuestHelper
             }
             if (e.Kind == EntryKind.Advice)
             {
-                if (Ledger.Button(new Rect(bx, by, 170, 32), "Skip for today", Ledger.TabBg, Ledger.Ink, 13))
+                if (Ledger.Button(new Rect(bx, by, 176, 30), "Skip for today", Ledger.Dark, Ledger.Text, 12))
                 { Advisor.Skip(e); p.RefreshSoon(); }
                 by += 36;
             }
 
-            float titleW = w - 184;
-            float th = Ledger.Height(e.Title, titleW, 26, FontStyle.Bold);
-            Ledger.Label(new Rect(x, y, titleW, th), e.Title, 26, Ledger.Ink, FontStyle.Bold, TextAnchor.UpperLeft, true);
-            y += th + 4;
+            float titleW = w - 192;
+            // plain bold for the entry name: the gothic face is hard to read at length
+            float th = Ledger.Height(e.Title, titleW, 22, FontStyle.BoldAndItalic);
+            Ledger.Label(new Rect(x, y, titleW, th), e.Title, 22, Ledger.PInk, FontStyle.BoldAndItalic, TextAnchor.UpperLeft, true);
+            y += th + 8;
             if (!string.IsNullOrEmpty(e.Where))
             {
-                Ledger.Label(new Rect(x, y, titleW, 20), e.Where, 14, Ledger.Ink2);
-                y += 22;
+                Ledger.Label(new Rect(x, y, titleW, 20), e.Where, 13, Ledger.PInk2);
+                y += 24;
             }
-            y = Math.Max(y, by) + 14;
+            y = Math.Max(y, by) + 10;
+            Ledger.Sep(x, y, w, true);
+            y += 12;
 
             // two columns
-            float rightW = 260, leftW = w - rightW - 24;
+            float rightW = 260, leftW = w - rightW - 28;
             float colTop = y;
-            var leftRect = new Rect(x, colTop, leftW, r.yMax - 16 - colTop);
+            var leftRect = new Rect(x, colTop, leftW, r.yMax - 24 - colTop);
             float ly = 0;
             float contentH = MeasureLeft(e, leftW - 16);
-            _detailScroll = GUI.BeginScrollView(leftRect, _detailScroll, new Rect(0, 0, leftW - 16, Math.Max(contentH, leftRect.height)), false, false, GUIStyle.none, GUI.skin.verticalScrollbar);
+            _detailScroll = Ledger.BeginScroll(leftRect, _detailScroll, new Rect(0, 0, leftW - 16, Math.Max(contentH, leftRect.height)));
             float lw = leftW - 16;
             int done = e.Steps.Count(z => z.Done);
-            ly = Heading(0, ly, lw, "Checklist · " + done + " of " + e.Steps.Count);
-            if (e.Steps.Count == 0) { Ledger.Label(new Rect(0, ly, lw, 20), "No steps listed by the game for this one.", 14, Ledger.Ink2, FontStyle.Italic); ly += 24; }
+            ly = Heading(0, ly, lw, "Checklist  -  " + done + " of " + e.Steps.Count);
+            if (e.Steps.Count == 0) { Ledger.Label(new Rect(0, ly, lw, 20), "No steps listed by the game for this one.", 13, Ledger.PInk2); ly += 24; }
             foreach (var st in e.Steps)
             {
-                var box = new Rect(0, ly + 2, 18, 18);
-                Ledger.Fill(box, st.Done ? Ledger.Green : Ledger.Ink2);
-                if (!st.Done) Ledger.Fill(new Rect(box.x + 2, box.y + 2, 14, 14), Ledger.PageRight);
-                else Ledger.Label(box, "\u2713", 13, Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
-                float sh = Ledger.Height(st.Text, lw - 28, 15);
-                Ledger.Label(new Rect(28, ly, lw - 28, sh), st.Text, 15, st.Done ? Ledger.Ink2 : Ledger.Ink, FontStyle.Normal, TextAnchor.UpperLeft, true);
-                if (st.Done) Ledger.HLine(28, ly + 10, Math.Min(lw - 28, Ledger.S(15, Ledger.Ink).CalcSize(new GUIContent(st.Text)).x), Ledger.Ink2);
-                ly += Math.Max(22, sh);
+                var box = new Rect(0, ly + 1, 16, 16);
+                Ledger.Fill(box, Ledger.PInk2);
+                Ledger.Fill(new Rect(box.x + 2, box.y + 2, 12, 12), st.Done ? Ledger.Green : Ledger.Hex("EADBB8"));
+                if (st.Done) Ledger.Fill(new Rect(box.x + 5, box.y + 5, 6, 6), Ledger.Hex("CFE6A8"));
+                float sh = Ledger.Height(st.Text, lw - 28, 14);
+                Ledger.Label(new Rect(28, ly, lw - 28, sh), st.Text, 14, st.Done ? Ledger.PInk2 : Ledger.PInk, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                if (st.Done) Ledger.Fill(new Rect(28, ly + Ledger.Height("A", 999, 14) / 2f, Math.Min(lw - 28, Ledger.TextW(st.Text, 14)), 1), Ledger.PInk2);
+                ly += Math.Max(22, sh + 4);
                 if (!string.IsNullOrEmpty(st.Detail))
                 {
-                    float dh = Ledger.Height(st.Detail, lw - 28, 13);
-                    Ledger.Label(new Rect(28, ly + 2, lw - 28, dh), st.Detail, 13, st.DueDay == s.Day ? Ledger.Red : Ledger.Rust, FontStyle.Bold, TextAnchor.UpperLeft, true);
-                    ly += dh + 2;
+                    float dh = Ledger.Height(st.Detail, lw - 28, 12, FontStyle.Bold);
+                    Ledger.Label(new Rect(28, ly, lw - 28, dh), st.Detail, 12, st.DueDay == s.Day ? Ledger.Red : Ledger.Rust, FontStyle.Bold, TextAnchor.UpperLeft, true);
+                    ly += dh + 4;
                 }
                 ly += 8;
             }
             if (!string.IsNullOrEmpty(e.Why))
             {
                 ly = Heading(0, ly + 8, lw, e.Kind == EntryKind.Heard ? "What they said" : "Why it matters");
-                float wh = Ledger.Height(e.Why, lw, 14);
-                Ledger.Label(new Rect(0, ly, lw, wh), e.Why, 14, Ledger.Ink, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                float wh = Ledger.Height(e.Why, lw, 13);
+                Ledger.Label(new Rect(0, ly, lw, wh), e.Why, 13, Ledger.PInk, FontStyle.Normal, TextAnchor.UpperLeft, true);
                 ly += wh;
             }
             GUI.EndScrollView();
 
             // right column
-            float rx = x + leftW + 24, ry = colTop;
+            float rx = x + leftW + 28, ry = colTop;
             ry = Heading(rx, ry, rightW, "You need");
             var needs = e.Needs.Count > 0 ? e.Needs : null;
-            float boxH = (needs?.Count ?? 1) * 32 + 8;
-            Ledger.Fill(new Rect(rx, ry, rightW, boxH), Ledger.Rule);
-            Ledger.Fill(new Rect(rx + 1, ry + 1, rightW - 2, boxH - 2), Ledger.Hex("F7F0DF"));
-            float ny = ry + 4;
+            float boxH = (needs?.Count ?? 1) * 30 + 10;
+            var nb = new Rect(rx, ry, rightW, boxH);
+            Ledger.Fill(nb, new Color(0.35f, 0.24f, 0.12f, 0.12f));
+            Ledger.Frame(nb, Ledger.PRule);
+            float ny = ry + 5;
             if (needs == null)
             {
-                Ledger.Label(new Rect(rx + 10, ny, rightW - 20, 32), "Nothing to gather", 14, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
+                Ledger.Label(new Rect(rx + 10, ny, rightW - 20, 30), "Nothing to gather", 13, Ledger.PInk2, FontStyle.Normal, TextAnchor.MiddleLeft);
             }
             else foreach (var n in needs)
                 {
-                    Ledger.Label(new Rect(rx + 10, ny, rightW - 100, 32), n.Item, 14, Ledger.Ink, FontStyle.Normal, TextAnchor.MiddleLeft);
-                    Ledger.Label(new Rect(rx + rightW - 100, ny, 90, 32), n.Have + " / " + n.Want, 14, n.Ok ? Ledger.Green : Ledger.Red, FontStyle.Bold, TextAnchor.MiddleRight);
-                    ny += 32;
+                    Ledger.Marquee(new Rect(rx + 10, ny, rightW - 104, 30), n.Item, 13, Ledger.PInk, FontStyle.Normal, new Rect(rx, ny, rightW, 30).Contains(Event.current.mousePosition), "need:" + e.Id + n.Item, TextAnchor.MiddleLeft);
+                    Ledger.Label(new Rect(rx + rightW - 96, ny, 86, 30), n.Have + " / " + n.Want, 13, n.Ok ? Ledger.Green : Ledger.Red, FontStyle.Bold, TextAnchor.MiddleRight);
+                    ny += 30;
                 }
-            ry += boxH + 12;
+            ry += boxH + 14;
 
             if (!string.IsNullOrEmpty(e.Reward))
             {
                 ry = Heading(rx, ry, rightW, "Reward");
-                float rh = Ledger.Height(e.Reward, rightW, 14);
-                Ledger.Label(new Rect(rx, ry, rightW, rh), e.Reward, 14, Ledger.Ink, FontStyle.Normal, TextAnchor.UpperLeft, true);
-                ry += rh + 12;
+                float rh = Ledger.Height(e.Reward, rightW, 13);
+                Ledger.Label(new Rect(rx, ry, rightW, rh), e.Reward, 13, Ledger.PInk, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                ry += rh + 14;
             }
 
             ry = Heading(rx, ry, rightW, "My notes");
             string noteId = BaseId(e.Id);
             if (_noteFor != noteId) { _noteFor = noteId; _noteText = Store.Note(noteId); }
-            var area = new Rect(rx, ry, rightW, Math.Max(60, r.yMax - 16 - ry));
-            Ledger.Fill(area, Ledger.Hex("A8916A"));
-            var style = new GUIStyle(GUI.skin.textArea) { fontSize = 13, wordWrap = true };
-            style.normal.background = Ledger.Solid(Ledger.Hex("F7F0DF"));
-            style.focused.background = Ledger.Solid(Color.white);
-            style.normal.textColor = style.focused.textColor = Ledger.Ink;
+            var area = new Rect(rx, ry, rightW, Math.Max(60, r.yMax - 24 - ry));
+            Ledger.Fill(area, Ledger.PRule);
+            var style = new GUIStyle(GUI.skin.textArea) { fontSize = 13, wordWrap = true, padding = new RectOffset(6, 6, 5, 5) };
+            style.normal.background = Ledger.Solid(Ledger.Hex("EFE2C2"));
+            style.hover.background = style.normal.background;
+            style.focused.background = Ledger.Solid(Ledger.Hex("F7EED8"));
+            style.normal.textColor = style.hover.textColor = style.focused.textColor = Ledger.PInk;
             GUI.SetNextControlName("gkqh_note");
             var nt = GUI.TextArea(new Rect(area.x + 1, area.y + 1, area.width - 2, area.height - 2), _noteText ?? "", 1000, style);
             if (nt != _noteText) { _noteText = nt; Store.SetNote(noteId, nt); }
@@ -301,17 +317,18 @@ namespace GKQuestHelper
 
         float MeasureLeft(Entry e, float w)
         {
-            float h = 30;
-            foreach (var st in e.Steps) h += Math.Max(22, Ledger.Height(st.Text, w - 28, 15)) + 8 + (string.IsNullOrEmpty(st.Detail) ? 0 : Ledger.Height(st.Detail, w - 28, 13) + 4);
+            float h = 34;
+            foreach (var st in e.Steps) h += Math.Max(22, Ledger.Height(st.Text, w - 28, 14) + 4) + 8 + (string.IsNullOrEmpty(st.Detail) ? 0 : Ledger.Height(st.Detail, w - 28, 12, FontStyle.Bold) + 4);
             if (e.Steps.Count == 0) h += 24;
-            if (!string.IsNullOrEmpty(e.Why)) h += 38 + Ledger.Height(e.Why, w, 14);
+            if (!string.IsNullOrEmpty(e.Why)) h += 42 + Ledger.Height(e.Why, w, 13);
             return h + 10;
         }
 
         static float Heading(float x, float y, float w, string t)
         {
-            Ledger.Label(new Rect(x, y, w, 18), t.ToUpperInvariant(), 13, Ledger.Ink2, FontStyle.Bold);
-            return y + 26;
+            Ledger.Label(new Rect(x, y, w, 20), t, 13, Ledger.Rust, FontStyle.Bold);
+            Ledger.Sep(x, y + 22, Math.Min(w, Ledger.TextW(t, 13, FontStyle.Bold) + 30), true);
+            return y + 32;
         }
 
         static string KindLabel(Entry e)
@@ -323,7 +340,7 @@ namespace GKQuestHelper
                 case EntryKind.Heard: return "Heard";
                 case EntryKind.Research: return "Research";
                 case EntryKind.Achievement: return "Achievement";
-                default: return "Do next · " + (e.Tag ?? "");
+                default: return "Do next - " + (e.Tag ?? "");
             }
         }
 

@@ -167,7 +167,9 @@ namespace GKQuestHelper
                     float js = Mathf.Min(Screen.width / Journal.VW, Screen.height / Journal.VH) * Mathf.Min(1f, Mathf.Max(0.5f, CfgScale.Value));
                     float ox = (Screen.width - Journal.VW * js) / 2f, oy = (Screen.height - Journal.VH * js) / 2f;
                     GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0), Quaternion.identity, new Vector3(js, js, 1));
-                    _journal.Draw(Snap, this);
+                    GameArt.TextBoost = 1.5f; // the journal is a big window: text at the game's own 2x like its windows
+                    try { _journal.Draw(Snap, this); }
+                    finally { GameArt.TextBoost = 1f; }
                 }
                 else if (!Hidden && !menus)
                 {
@@ -184,11 +186,12 @@ namespace GKQuestHelper
         {
             if (_toast == null || Time.unscaledTime > _toastUntil) return;
             float x = _overlay.LastRect.xMax + 12, y = _overlay.LastRect.y;
-            float w = 300, h = string.IsNullOrEmpty(_toastSub) ? 40 : 58;
-            Ledger.Card(new Rect(x, y, w, h), Ledger.Dark);
-            Ledger.Label(new Rect(x + 12, y + 8, w - 24, 22), _toast, 14, Ledger.Parchment, FontStyle.Bold, TextAnchor.MiddleLeft);
+            float w = 320, h = string.IsNullOrEmpty(_toastSub) ? 50 : 70;
+            float pad = Mathf.Max(12f, Ledger.Margin + 4f);
+            Ledger.Window(new Rect(x, y, w, h));
+            Ledger.Label(new Rect(x + pad, y + pad - 2, w - pad * 2, 22), _toast, 14, Ledger.Yellow, FontStyle.Bold, TextAnchor.MiddleLeft);
             if (!string.IsNullOrEmpty(_toastSub))
-                Ledger.Label(new Rect(x + 12, y + 30, w - 24, 18), _toastSub, 12, Ledger.Hex("CDBE9E"), FontStyle.Normal, TextAnchor.MiddleLeft);
+                Ledger.Label(new Rect(x + pad, y + pad + 22, w - pad * 2, 18), _toastSub, 12, Ledger.Text, FontStyle.Normal, TextAnchor.MiddleLeft);
         }
 
         public void Toast(string title, string sub)
