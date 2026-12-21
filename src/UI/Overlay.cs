@@ -214,14 +214,14 @@ namespace GKQuestHelper
             Ledger.Fill(new Rect(tc.x + 1, tc.y + 1, tc.width - 2, tc.height - 2), p.GuideId == top.Id ? Ledger.Cream : Ledger.Parchment2);
             float ty = cy + 10;
             float cw = Ledger.Chip(ix + 10, ty, top.Tag ?? "Next", Ledger.KindColor(top.Kind, top.Tag));
-            if (top.NoWalk) Ledger.Label(new Rect(ix + 16 + cw, ty, iw - cw - 26, 17), "no walk needed", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
+            if (top.NoWalk) Ledger.Label(new Rect(ix + 16 + cw, ty, iw - cw - 26, 17), string.IsNullOrEmpty(top.TechId) ? "no walk needed" : "click to open in research", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);
             if (CanTrack(top) && Ledger.FeetToggle(new Rect(ix + iw - 8 - 24, ty - 3, 24, 24), p.GuideId == top.Id, ref _tip))
                 p.SetGuide(p.GuideId == top.Id ? null : top.Id);
             ty += 22;
             Ledger.Label(new Rect(ix + 10, ty, iw - 20, titleH), top.Title, 15, Ledger.Ink, FontStyle.Bold, TextAnchor.UpperLeft, true);
             ty += titleH + 2;
             Ledger.Label(new Rect(ix + 10, ty, iw - 20, whyH), top.Why, 12, Ledger.Ink2, FontStyle.Normal, TextAnchor.UpperLeft, true);
-            if (Ledger.Click(tc) > 0) p.OpenJournalAt(top);
+            if (Ledger.Click(tc) > 0) { if (!string.IsNullOrEmpty(top.TechId)) p.GoToResearch(top); else p.OpenJournalAt(top); }
             cy += topCard + 8;
 
             for (int i = 1; i <= rest; i++)
@@ -233,7 +233,7 @@ namespace GKQuestHelper
                 if (CanTrack(e) && Ledger.FeetToggle(new Rect(ix + iw - 20, cy + 1, 20, 20), p.GuideId == e.Id, ref _tip))
                     p.SetGuide(p.GuideId == e.Id ? null : e.Id);
                 Ledger.Marquee(new Rect(ix + w + 8, cy, iw - w - 8 - 24, 22), e.Title, 13, Ledger.Ink, FontStyle.Normal, rr.Contains(Event.current.mousePosition), "n:" + e.Id, TextAnchor.MiddleLeft);
-                if (Ledger.Click(rr) > 0) p.OpenJournalAt(e);
+                if (Ledger.Click(rr) > 0) { if (!string.IsNullOrEmpty(e.TechId)) p.GoToResearch(e); else p.OpenJournalAt(e); }
                 cy += 24;
             }
             Ledger.Label(new Rect(ix, cy + 2, iw, 18), p.CfgJournalKey.Value + " journal · " + p.CfgGuideKey.Value + " trail · " + p.CfgFoldKey.Value + " hide · click a row for details", 11, Ledger.Ink2, FontStyle.Normal, TextAnchor.MiddleLeft);

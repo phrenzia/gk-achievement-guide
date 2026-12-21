@@ -225,6 +225,7 @@ namespace GKQuestHelper
                     From = "Tech tree",
                     Where = "Tech tree (no walk needed)",
                     NoWalk = true,
+                    TechId = t.id,
                 };
                 var p = MainGame.me.player;
                 foreach (var type in t.price.Types)
@@ -243,7 +244,7 @@ namespace GKQuestHelper
                 e.Sub = canBuy ? "You can afford it now" : "Short: " + string.Join(", ", e.Needs.Where(n => !n.Ok).Select(n => (n.Want - n.Have) + " " + n.Item));
                 e.Score = canBuy ? 1 : 0; // refined by the advisor
                 e.Steps.Add(new Step("Collect the points (" + string.Join(", ", e.Needs.Select(n => n.Have + "/" + n.Want + " " + n.Item)) + ")", e.Needs.All(n => n.Ok)));
-                e.Steps.Add(new Step("Open the tech tree and research it", false));
+                e.Steps.Add(new Step("Open the tech tree and research it (click this entry to go straight there)", false));
                 s.Research.Add(e);
             }
         }

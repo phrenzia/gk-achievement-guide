@@ -167,6 +167,7 @@ namespace GKQuestHelper
             TargetCustomTag = src.TargetCustomTag,
             TargetObjId = src.TargetObjId,
             NoWalk = src.NoWalk,
+            TechId = src.TechId,
             DueDay = src.DueDay,
             Score = score,
         };

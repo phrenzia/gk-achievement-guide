@@ -89,18 +89,27 @@ namespace GKQuestHelper
                 Ledger.Fill(row, on ? Ledger.Dark : Ledger.Rule);
                 Ledger.Fill(new Rect(row.x + 1, row.y + 1, row.width - 2, row.height - 2), on ? Ledger.Hex("F7F0DF") : (row.Contains(Event.current.mousePosition) ? Ledger.Parchment2 : Ledger.Parchment));
                 Ledger.Tint(new Rect(10, y + rowH / 2 - 5, 10, 10), Ledger.Circle, Ledger.KindColor(e.Kind, e.Tag));
-                float bw = 0;
+                float bw = 0, gw = 0;
+                bool goClicked = false;
+                if (!string.IsNullOrEmpty(e.TechId))
+                {
+                    gw = 40;
+                    var gr = new Rect(w - gw - 6, y + rowH / 2 - 13, gw, 26);
+                    if (Ledger.Button(gr, "Go \u203A", Ledger.Blue, Ledger.Parchment2, 12)) goClicked = true;
+                    gw += 6;
+                }
                 if (!string.IsNullOrEmpty(e.Badge))
                 {
                     bw = Ledger.S(12, Color.white, FontStyle.Bold).CalcSize(new GUIContent(e.Badge)).x + 12;
-                    var br = new Rect(w - bw - 8, y + rowH / 2 - 10, bw, 20);
+                    var br = new Rect(w - gw - bw - 8, y + rowH / 2 - 10, bw, 20);
                     Ledger.Fill(br, e.Urgent ? Ledger.Red : Ledger.TabBg);
                     Ledger.Label(br, e.Badge, 12, e.Urgent ? Ledger.Parchment2 : Ledger.Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
                 }
                 string title = (Store.IsPinned(e.Id) ? "\u2605 " : "") + e.Title;
-                Ledger.Label(new Rect(30, y + 8, w - 46 - bw, 20), title, 15, Ledger.Ink, FontStyle.Bold);
-                Ledger.Label(new Rect(30, y + 30, w - 46 - bw, 18), e.Sub, 12, Ledger.Ink2);
-                if (Ledger.Click(row) > 0) { SelId = e.Id; _detailScroll = Vector2.zero; }
+                Ledger.Label(new Rect(30, y + 8, w - 46 - bw - gw, 20), title, 15, Ledger.Ink, FontStyle.Bold);
+                Ledger.Label(new Rect(30, y + 30, w - 46 - bw - gw, 18), e.Sub, 12, Ledger.Ink2);
+                if (goClicked) p.GoToResearch(e);
+                else if (Ledger.Click(row) > 0) { SelId = e.Id; _detailScroll = Vector2.zero; }
                 y += rowH + 4;
             }
             GUI.EndScrollView();
@@ -162,6 +171,12 @@ namespace GKQuestHelper
             float bx = r.xMax - 22 - 170;
             float by = y;
             bool guided = p.GuideId == e.Id;
+            if (!string.IsNullOrEmpty(e.TechId))
+            {
+                if (Ledger.Button(new Rect(bx, by, 170, 36), "Show in research \u203A", Ledger.Blue, Ledger.Parchment2, 14))
+                    p.GoToResearch(e);
+                by += 40;
+            }
             if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId)))
             {
                 if (Ledger.Button(new Rect(bx, by, 170, 36), guided ? "Stop trail" : "Guide me (trail)", Ledger.Dark, Ledger.Parchment, 14))

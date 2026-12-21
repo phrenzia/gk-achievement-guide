@@ -156,6 +156,9 @@ namespace GKQuestHelper
                 bool menus = false;
                 try { menus = CfgHideInMenus.Value && !BaseGUI.all_guis_closed; } catch { }
 
+                // the research screen's pointer sits on top of the game's own window, in real screen pixels
+                ResearchPointer.Draw();
+
                 // trail + glow live in the world, so they use real screen pixels
                 if (!_journal.Open && !menus) _guide.Draw(Snap.Find(GuideId), this, ui);
 
@@ -204,11 +207,20 @@ namespace GKQuestHelper
             if (id != null)
             {
                 var e = Snap.Find(id);
-                if (e != null && e.NoWalk) Toast("No walk needed", "Open the tech tree for this one.");
+                if (e != null && e.NoWalk) Toast("No walk needed", string.IsNullOrEmpty(e.TechId) ? "Open the tech tree for this one." : "Click it to open it in the research screen.");
             }
         }
 
         public void OpenJournalAt(Entry e) { _journal.Show(Snap, e); RefreshSoon(); }
+
+        /// <summary>Research entries: close the journal, open the game's research screen on the right tab and point at the tech.</summary>
+        public void GoToResearch(Entry e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.TechId)) return;
+            _journal.Open = false;
+            TypingInNotes = false;
+            ResearchPointer.Go(e.TechId);
+        }
         public void RefreshSoon() => _nextRefresh = 0;
     }
 

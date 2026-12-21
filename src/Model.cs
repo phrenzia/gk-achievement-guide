@@ -44,6 +44,7 @@ namespace GKQuestHelper
         public string TargetCustomTag;
         public string TargetObjId;
         public bool NoWalk;          // e.g. research: open the tech tree, nothing to walk to
+        public string TechId;        // research: the tech to open in the game's research screen
 
         public int DueDay = -1;      // absolute game day, for heard events
         public float Score;          // used by the advisor to sort Do Next
