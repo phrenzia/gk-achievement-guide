@@ -293,6 +293,35 @@ namespace GKQuestHelper
                 }
                 ly += 8;
             }
+            if (!string.IsNullOrEmpty(e.Waiting))
+            {
+                ly = Heading(0, ly + 8, lw, "Not yet");
+                float wh = Ledger.Height(e.Waiting, lw, 13);
+                Ledger.Label(new Rect(0, ly, lw, wh), e.Waiting, 13, Ledger.Rust, FontStyle.Bold, TextAnchor.UpperLeft, true);
+                ly += wh + 4;
+            }
+            if (e.Subs.Count > 0)
+            {
+                ly = Heading(0, ly + 8, lw, "How to do the current step");
+                foreach (var sb in e.Subs)
+                {
+                    float ind = 4 + Math.Min(sb.Depth, 2) * 16;
+                    string line = (sb.Done ? "[x] " : sb.TechId != null ? "[R] " : "[ ] ") + sb.Text;
+                    float sh = Ledger.Height(line, lw - ind, 13);
+                    var row = new Rect(ind, ly, lw - ind, sh);
+                    bool hov = sb.TechId != null && row.Contains(Event.current.mousePosition);
+                    Ledger.Label(row, line, 13, sb.Done ? Ledger.PInk2 : hov ? Ledger.Rust : Ledger.PInk, sb.Done ? FontStyle.Normal : FontStyle.Bold, TextAnchor.UpperLeft, true);
+                    if (sb.TechId != null && Ledger.Click(row) > 0) p.GoToResearch(new Entry { TechId = sb.TechId });
+                    ly += sh + 2;
+                    if (!sb.Done && !string.IsNullOrEmpty(sb.Detail))
+                    {
+                        float dh = Ledger.Height(sb.Detail, lw - ind - 24, 12);
+                        Ledger.Label(new Rect(ind + 24, ly, lw - ind - 24, dh), sb.Detail, 12, Ledger.PInk2, FontStyle.Normal, TextAnchor.UpperLeft, true);
+                        ly += dh + 2;
+                    }
+                    ly += 4;
+                }
+            }
             if (!string.IsNullOrEmpty(e.Why))
             {
                 ly = Heading(0, ly + 8, lw, e.Kind == EntryKind.Heard ? "What they said" : "Why it matters");
@@ -354,6 +383,17 @@ namespace GKQuestHelper
             float h = 34;
             foreach (var st in e.Steps) h += Math.Max(22, Ledger.Height(st.Text, w - 28, 14) + 4) + 8 + (string.IsNullOrEmpty(st.Detail) ? 0 : Ledger.Height(st.Detail, w - 28, 12, FontStyle.Bold) + 4);
             if (e.Steps.Count == 0) h += 24;
+            if (!string.IsNullOrEmpty(e.Waiting)) h += 42 + Ledger.Height(e.Waiting, w, 13);
+            if (e.Subs.Count > 0)
+            {
+                h += 42;
+                foreach (var sb in e.Subs)
+                {
+                    float ind = 4 + Math.Min(sb.Depth, 2) * 16;
+                    h += Ledger.Height("[ ] " + sb.Text, w - ind, 13) + 6;
+                    if (!sb.Done && !string.IsNullOrEmpty(sb.Detail)) h += Ledger.Height(sb.Detail, w - ind - 24, 12) + 2;
+                }
+            }
             if (!string.IsNullOrEmpty(e.Why)) h += 42 + Ledger.Height(e.Why, w, 13);
             return h + 10;
         }

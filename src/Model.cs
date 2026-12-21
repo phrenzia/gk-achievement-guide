@@ -11,6 +11,7 @@ namespace GKQuestHelper
         public string Detail;     // second line: where / when, e.g. "Village · Day of Gluttony (in 3d)"
         public string NpcId;      // who this step is about (for the trail)
         public int DueDay = -1;   // next day this step can be done, if it names a day or a weekly NPC
+        public string TaskId;     // NPC tasks: the game task id
         public Step(string text, bool done) { Text = text; Done = done; }
     }
 
@@ -46,6 +47,8 @@ namespace GKQuestHelper
         public bool NoWalk;          // e.g. research: open the tech tree, nothing to walk to
         public string TechId;        // research: the tech to open in the game's research screen
         public string StepText, StepDetail; // guide goals: the current step, resolved
+        public List<Sub> Subs = new List<Sub>(); // guide goals: how to do the current step
+        public string Waiting;       // guide goals you cannot do yet: why (shown in the journal)
 
         public int DueDay = -1;      // absolute game day, for heard events
         public float Score;          // used by the advisor to sort Do Next

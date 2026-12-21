@@ -15,7 +15,8 @@ namespace GKQuestHelper
         public List<Entry> Heard = new List<Entry>();
         public List<Entry> Research = new List<Entry>();     // available to buy now (affordable or not)
         public List<Entry> Achievements = new List<Entry>(); // in progress
-        public List<Entry> DoNext = new List<Entry>();        // the route's next steps
+        public List<Entry> DoNext = new List<Entry>();        // what you can do right now, in route order
+        public List<Entry> Waiting = new List<Entry>();       // open goals blocked on a day or the story
         public List<Entry> Route = new List<Entry>();         // every route step, in order
         public List<Entry> Ongoing = new List<Entry>();       // counted achievements + research you can do now
         public List<Entry> AllAch = new List<Entry>();        // all achievements
@@ -25,7 +26,7 @@ namespace GKQuestHelper
         public List<VisitorInfo> Visitors = new List<VisitorInfo>(); // weekly NPCs you've met
         public bool Ok;
 
-        public IEnumerable<Entry> All => DoNext.Concat(Route).Concat(Ongoing).Concat(AllAch).Concat(Quests).Concat(Heard).Concat(Research);
+        public IEnumerable<Entry> All => DoNext.Concat(Waiting).Concat(Route).Concat(Ongoing).Concat(AllAch).Concat(Quests).Concat(Heard).Concat(Research);
         public Entry Find(string id) => id == null ? null : id == Plugin.ActiveGuideId ? Active : All.FirstOrDefault(e => e.Id == id);
     }
 
@@ -67,7 +68,7 @@ namespace GKQuestHelper
             Safe("achievements", () => ReadAchievements(save, s));
             Safe("route", () => GKQuestHelper.Route.Build(s));
             // the step-by-step guide replaces the route's Do Next / Route lists
-            Safe("guide", () => { s.DoNext = new List<Entry>(); s.Route = new List<Entry>(); Walkthrough.Build(s); });
+            Safe("guide", () => { s.DoNext = new List<Entry>(); s.Route = new List<Entry>(); s.Waiting = new List<Entry>(); Walkthrough.Build(s); });
 
             // pinned entries float to the top of the quest list
             s.Quests = s.Quests.OrderByDescending(e => Store.IsPinned(e.Id)).ToList();
@@ -158,7 +159,7 @@ namespace GKQuestHelper
         {
             string raw = "";
             try { raw = GJL.L("task_" + t.id) ?? ""; } catch { }
-            var st = new Step(Text.Clean(t.GetTaskText()), t.state == KnownNPC.TaskState.State.Complete);
+            var st = new Step(Text.Clean(t.GetTaskText()), t.state == KnownNPC.TaskState.State.Complete) { TaskId = t.id };
             var who = Schedule.NpcsIn(raw).FirstOrDefault() ?? ownerId;
             st.NpcId = who;
             var days = Schedule.DaysIn(raw);

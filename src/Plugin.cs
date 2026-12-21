@@ -80,7 +80,7 @@ namespace GKQuestHelper
         {
             if (!CfgEnabled.Value) return;
             if (Time.unscaledTime > 8f) Diagnostics.DumpLanguageOnce();
-            if (CfgDumpText.Value) { Diagnostics.DumpAchievementsOnce(); Diagnostics.DumpWorldOnce(); }
+            if (CfgDumpText.Value) { Diagnostics.DumpRecipesOnce(); Diagnostics.DumpAchievementsOnce(); Diagnostics.DumpWorldOnce(); }
             if (!GameData.InGame) { if (_journal.Open) _journal.Open = false; return; }
 
             if (!TypingInNotes)

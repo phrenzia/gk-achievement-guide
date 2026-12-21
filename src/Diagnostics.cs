@@ -62,6 +62,57 @@ namespace GKQuestHelper
             catch (Exception e) { Plugin.Log.LogWarning("Text dump failed: " + e.Message); }
         }
 
+        static string L(string k) { try { var v = GJL.L(k); return v == k ? "" : (v ?? "").Replace("\n", " "); } catch { return ""; } }
+
+        static bool _recipesDone;
+
+        /// <summary>Every recipe, building, tech and item name, for writing the guide's steps (runs at the main menu).</summary>
+        public static void DumpRecipesOnce()
+        {
+            if (_recipesDone || UnityEngine.Time.unscaledTime < 15f) return;
+            _recipesDone = true;
+            try
+            {
+                var gb = GameBalance.me;
+                if (gb == null || gb.craft_data == null) { _recipesDone = false; return; }
+                string Items(System.Collections.Generic.IEnumerable<Item> l) => l == null ? "" : string.Join(", ", l.Where(i => i != null).Select(i => i.id + (i.value > 1 ? " x" + i.value : "")));
+                var techOf = new System.Collections.Generic.Dictionary<string, string>();
+                foreach (var t in gb.techs_data)
+                    foreach (var c in t.crafts ?? new System.Collections.Generic.List<string>())
+                        techOf[c] = (techOf.TryGetValue(c, out var o) ? o + "; " : "") + t.id;
+                var sb = new StringBuilder();
+                sb.Append("## crafts: id | name | in | needs | output | out_obj | builders | needs_unlock | hidden | onetime | techs\n");
+                foreach (var c in gb.craft_data.Cast<CraftDefinition>().Concat(gb.craft_obj_data.Cast<CraftDefinition>()))
+                {
+                    var oc = c as ObjectCraftDefinition;
+                    var keys = techOf.Keys.Where(k => k == c.id || k.EndsWith(":" + c.id)).ToList();
+                    sb.Append(c.id).Append(" | ").Append(L(c.id)).Append(" | ").Append(string.Join(",", c.craft_in ?? new System.Collections.Generic.List<string>()))
+                      .Append(" | ").Append(Items(c.needs)).Append(" | ").Append(Items(c.output))
+                      .Append(" | ").Append(oc?.out_obj ?? "").Append(" | ").Append(oc == null ? "" : string.Join(",", oc.builder_ids))
+                      .Append(" | ").Append(c.needs_unlock).Append(" | ").Append(c.hidden).Append(" | ").Append(c.one_time_craft)
+                      .Append(" | ").Append(string.Join("; ", keys.Select(k => k + "<=" + techOf[k]))).Append('\n');
+                }
+                sb.Append("\n## techs: id | name | price | parents | crafts | works | phrases\n");
+                foreach (var t in gb.techs_data)
+                    sb.Append(t.id).Append(" | ").Append(L(t.id)).Append(" | ").Append(t.price?.ToString() ?? "")
+                      .Append(" | ").Append(string.Join(",", (t.parents ?? new System.Collections.Generic.List<TechDefinition>()).Where(x => x != null).Select(x => x.id)))
+                      .Append(" | ").Append(string.Join(",", t.crafts)).Append(" | ").Append(string.Join(",", t.works)).Append(" | ").Append(string.Join(",", t.phrases)).Append('\n');
+                sb.Append("\n## items: id | name | type\n");
+                foreach (var d in gb.items_data)
+                {
+                    string n = ""; try { n = d.GetItemName(); } catch { }
+                    sb.Append(d.id).Append(" | ").Append(n).Append(" | ").Append(d.type).Append('\n');
+                }
+                sb.Append("\n## objects: id | name\n");
+                foreach (var o in gb.objs_data) sb.Append(o.id).Append(" | ").Append(L(o.id)).Append('\n');
+                var dir = Path.Combine(BepInEx.Paths.ConfigPath, "GKQuestHelper");
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, "recipes_dump.txt"), sb.ToString());
+                Plugin.Log.LogInfo("Wrote recipes_dump.txt");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Recipe dump failed: " + e); }
+        }
+
         static bool _worldDone;
         static float _worldAt = -1f;
 

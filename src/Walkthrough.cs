@@ -14,6 +14,8 @@ namespace GKQuestHelper
         public string Target;    // obj id, "tag:custom_tag", or "npc:npc_id"
         public string Where;     // readable place name
         public int Sin;          // only possible on this day of the week (1..6), 0 = any day
+        public string How;       // "item:ID xN; build:OBJ; craft:ID; tech:ID" -> research / build / gather / craft lines from the game data
+        public string Avail;     // condition: when you can actually do this (null = the task in Done has been given to you)
     }
 
     /// <summary>One achievement (or a few earned together) as an ordered list of steps.</summary>
@@ -210,33 +212,105 @@ namespace GKQuestHelper
             var goals = AchievementRoute.Goals;
             var active = Store.Data.ActiveGoal;
             Goal activeGoal = null;
+            var covered = new HashSet<string>();
 
             foreach (var g in goals)
             {
+                foreach (var st in g.Steps) foreach (var id in TaskIds(st.Done)) covered.Add(id);
                 bool done = IsDone(g, c);
                 bool open = !done && c.Eval(g.Unlock);
                 var e = ToEntry(g, c, s.Day, done, open);
                 s.Route.Add(e);
-                if (open)
-                {
-                    s.DoNext.Add(e);
-                    if (g.Id == active) activeGoal = g;
-                }
+                if (!open) continue;
+                if (e.Waiting != null) { s.Waiting.Add(e); continue; }
+                s.DoNext.Add(e);
+                if (g.Id == active) activeGoal = g;
             }
-            // nothing picked (or the pick is finished): the first open goal on the route
-            if (activeGoal == null)
-            {
-                var first = s.DoNext.FirstOrDefault(x => x.DueDay < 0 || x.DueDay == s.Day) ?? s.DoNext.FirstOrDefault(); // something you can do today
-                activeGoal = first == null ? null : goals.First(g => "g_" + g.Id == first.Id);
-            }
+            // nothing picked (or the pick can't be done right now): the first thing on the route you can do
+            if (activeGoal == null && s.DoNext.Count > 0)
+                activeGoal = goals.First(g => "g_" + g.Id == s.DoNext[0].Id);
             if (activeGoal != null)
             {
                 s.Active = s.DoNext.First(e => e.Id == "g_" + activeGoal.Id);
                 s.ActiveGoal = activeGoal;
                 s.ActiveStep = CurrentStep(activeGoal, c);
             }
-            // the goal you're on goes first; things that can only be done today next
+            // the goal you're on goes first; a visitor who is only here today next; then route order
             s.DoNext = s.DoNext.OrderByDescending(e => e == s.Active).ThenByDescending(e => e.Urgent).ToList();
+
+            // story tasks the game has given you that no goal covers yet: they move the story on, which opens goals
+            foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
+            {
+                var open = q.Steps.Where(x => !x.Done && x.TaskId != null && !covered.Contains(x.TaskId)).ToList();
+                if (open.Count == 0) continue;
+                var e = new Entry
+                {
+                    Id = "story_" + q.Id,
+                    Kind = EntryKind.NpcTask,
+                    Tag = "Story",
+                    Title = q.Title == "Your own goals" ? "Your story" : q.Title,
+                    From = "Story task (opens later goals)",
+                    Badge = "story",
+                    Sub = open[0].Text,
+                    StepText = open[0].Text,
+                    StepDetail = open[0].Detail,
+                    Where = q.Where,
+                    TargetObjId = open[0].NpcId ?? q.TargetObjId,
+                    NoWalk = (open[0].NpcId ?? q.TargetObjId) == null,
+                    DueDay = open[0].DueDay,
+                    Urgent = open[0].DueDay == s.Day,
+                    Why = "Not an achievement itself, but finishing it moves the story on and opens new goals.",
+                };
+                foreach (var x in open) e.Steps.Add(new Step(x.Text, false) { Detail = x.Detail, NpcId = x.NpcId, DueDay = x.DueDay, TaskId = x.TaskId });
+                if (e.DueDay >= 0 && e.DueDay != s.Day) { e.Waiting = "Can be done " + Week.RelDays(e.DueDay, s.Day); s.Waiting.Add(e); }
+                else s.DoNext.Add(e);
+            }
+            // no achievement step can be done right now: walk the story task instead
+            if (s.Active == null && s.DoNext.Count > 0) s.Active = s.DoNext[0];
+        }
+
+        static IEnumerable<string> TaskIds(string cond)
+        {
+            if (string.IsNullOrEmpty(cond)) yield break;
+            foreach (var raw in cond.Split('|', '&'))
+            {
+                var t = raw.Trim().TrimStart('!');
+                if (t.StartsWith("task:")) yield return t.Substring(5);
+            }
+        }
+
+        /// <summary>When you can actually do a step: its own condition, or the task it finishes has been given to you.</summary>
+        public static string AvailOf(GStep st)
+        {
+            if (st.Avail != null) return st.Avail;
+            var first = (st.Done ?? "").Split('|')[0].Split('&')[0].Trim();
+            return first.StartsWith("task:") ? "taskseen:" + first.Substring(5) : null;
+        }
+
+        /// <summary>Research / build / gather / craft lines for a step, from the game's recipes.</summary>
+        static List<Sub> HowSubs(GStep st)
+        {
+            var subs = new List<Sub>();
+            if (string.IsNullOrEmpty(st.How)) return subs;
+            foreach (var part in st.How.Split(';'))
+            {
+                var p = part.Trim();
+                try
+                {
+                    if (p.StartsWith("item:"))
+                    {
+                        var body = p.Substring(5); int n = 1;
+                        int x = body.LastIndexOf(" x");
+                        if (x > 0) { n = int.Parse(body.Substring(x + 2)); body = body.Substring(0, x); }
+                        subs.AddRange(Howto.ForItem(body.Trim(), n));
+                    }
+                    else if (p.StartsWith("build:")) subs.AddRange(Howto.ForBuilding(p.Substring(6).Trim()));
+                    else if (p.StartsWith("craft:")) subs.AddRange(Howto.ForCraft(p.Substring(6).Trim()));
+                    else if (p.StartsWith("tech:")) subs.AddRange(Howto.ForTech(GameBalance.me.GetDataOrNull<TechDefinition>(p.Substring(5).Trim())));
+                }
+                catch (Exception ex) { Plugin.Log.LogWarning("Guide how-to '" + p + "': " + ex.Message); }
+            }
+            return subs;
         }
 
         static Entry ToEntry(Goal g, Ctx c, int today, bool done, bool open)
@@ -291,6 +365,28 @@ namespace GKQuestHelper
                 {
                     e.DueDay = Week.NextDayWithSin(today, sin);
                     e.Urgent = e.DueDay == today;
+                }
+
+                // can you do it right now?
+                if (!c.Eval(AvailOf(now)))
+                {
+                    var npc = NpcOf(now.Target);
+                    e.Waiting = npc != null
+                        ? "Not given yet: " + Text.LOr(npc, Text.Humanize(npc)) + " asks for this later in the story"
+                        : "Opens later in the story";
+                }
+                else if (sin > 0 && e.DueDay != today)
+                    e.Waiting = "Only on " + Week.NameOfSin(sin) + " (" + Week.RelDays(e.DueDay, today) + ")";
+                if (e.Waiting != null) { e.Badge = "waiting"; e.Sub = e.Waiting; if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + "."; return e; }
+
+                // how to do it, from the game's recipes: the first unfinished line is where the trail goes
+                e.Subs = HowSubs(now);
+                var next = e.Subs.FirstOrDefault(x => !x.Done && (x.Target != null || x.TechId != null));
+                if (next != null && e.Subs.Any(x => !x.Done))
+                {
+                    e.TargetCustomTag = null; e.TargetObjId = null; e.TechId = null; e.NoWalk = false;
+                    if (next.TechId != null) { e.TechId = next.TechId; e.NoWalk = true; }
+                    else e.TargetObjId = next.Target;
                 }
             }
             if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + ".";
