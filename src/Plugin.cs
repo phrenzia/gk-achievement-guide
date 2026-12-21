@@ -18,7 +18,7 @@ namespace GKQuestHelper
 
         public ConfigEntry<bool> CfgEnabled;
         public ConfigEntry<float> CfgX, CfgY, CfgScale, CfgTrailOpacity;
-        public ConfigEntry<bool> CfgShowDoNext, CfgHideInMenus, CfgAnchor;
+        public ConfigEntry<bool> CfgShowDoNext, CfgHideInMenus, CfgAnchor, CfgBehindGameUi;
         public ConfigEntry<float> CfgGap;
         public float UiScale = 1f;
 
@@ -60,8 +60,9 @@ namespace GKQuestHelper
             CfgGap = Config.Bind("Overlay", "GapUnderDayTracker", 10f, "Space between the day tracker and the panel (in 1080p pixels).");
             CfgScale = Config.Bind("Overlay", "Scale", 1f, "Size of the overlay and journal (1 = normal).");
             CfgShowDoNext = Config.Bind("Overlay", "ShowDoNext", true, "Show the Do Next (progression) panel under the quests.");
-            CfgHideInMenus = Config.Bind("Overlay", "HideInMenus", true, "Hide the overlay while a game window (inventory, crafting, dialogue choices…) is open.");
-            CfgTrailOpacity = Config.Bind("Guide", "TrailOpacity", 0.35f, "How visible the breadcrumb trail is (0..1).");
+            CfgBehindGameUi = Config.Bind("Overlay", "BehindGameUi", true, "Draw the panel and arrow underneath the game's own speech bubbles, windows and hints. Turn off to draw them on top as before.");
+            CfgHideInMenus = Config.Bind("Overlay", "HideInMenus", true, "(No longer used: the panel now always stays up; the direction arrow hides while a game window is open.)");
+            CfgTrailOpacity = Config.Bind("Guide", "TrailOpacity", 0.35f, "How visible the direction arrow is (0..1, at least 0.6).");
             CfgLogDialogue = Config.Bind("Heard", "LogDialogue", true, "Write every NPC line to BepInEx/config/GKQuestHelper/dialogue_log.txt (helps improve day detection).");
             CfgDumpText = Config.Bind("Heard", "DumpGameText", false, "Once per language, write the game's text table to BepInEx/config/GKQuestHelper (used to improve the helper).");
             CfgJournalKey = Config.Bind("Keys", "Journal", KeyCode.J, "Open/close the full journal.");
@@ -99,10 +100,19 @@ namespace GKQuestHelper
 
             MeasureTracker();
             try { Schedule.Learn(); } catch { }
-            if (Time.unscaledTime > _nextRefresh)
+            // a refresh runs one section per frame (see GameData.Step) so it never stalls a single frame
+            if (GameData.Refreshing || Time.unscaledTime > _nextRefresh)
             {
-                _nextRefresh = Time.unscaledTime + 1f;
-                try { Snap = GameData.Build(); }
+                if (!GameData.Refreshing) _nextRefresh = Time.unscaledTime + 1.5f;
+                try
+                {
+                    var done = GameData.Step();
+                    if (done != null)
+                    {
+                        Snap = done;
+                        if (GameData.SlowestMs > 8 && Time.unscaledTime > _nextSlowLog) { _nextSlowLog = Time.unscaledTime + 30f; Log.LogInfo("Slow refresh part: " + GameData.SlowestStage()); }
+                    }
+                }
                 catch (Exception e) { Log.LogWarning("Refresh failed: " + e.Message); }
             }
             try { _guide.Update(Snap.Find(GuideId)); } catch (Exception e) { Log.LogDebug("guide: " + e.Message); }
@@ -114,17 +124,38 @@ namespace GKQuestHelper
 
         /// <summary>Bottom edge of the game's day-tracker circle in screen pixels (GUI y-down), or -1.</summary>
         public float TrackerBottom = -1;
+        float _nextSlowLog;
         float _nextTrackerCheck;
 
         void MeasureTracker()
         {
             if (Time.unscaledTime < _nextTrackerCheck) return;
             _nextTrackerCheck = Time.unscaledTime + 1f;
+            // the day tracker slides away while a game window is open and back in after: measuring then makes the panel
+            // jump and creep. Keep the last good spot; take a new one only with no window open, the same twice in a row,
+            // or after the screen size changes.
+            bool screenChanged = Screen.width != _lastW || Screen.height != _lastH;
+            _lastW = Screen.width; _lastH = Screen.height;
+            bool calm = true;
+            try { calm = BaseGUI.all_guis_closed; } catch { }
+            if (!calm && !screenChanged && TrackerBottom > 0) return;
+            float raw = MeasureTrackerRaw();
+            if (raw <= 0) { if (screenChanged) TrackerBottom = -1; return; }
+            if (TrackerBottom <= 0 || screenChanged || Mathf.Abs(raw - _lastRaw) < 0.5f) TrackerBottom = raw;
+            _lastRaw = raw;
+        }
+
+        int _lastW, _lastH;
+        float _lastRaw = -1;
+
+        float MeasureTrackerRaw()
+        {
+            float bottom = -1;
             try
             {
                 var hud = GUIElements.me?.hud;
                 var cam = MainGame.me?.gui_cam;
-                if (hud == null || cam == null || hud.sins_circle == null) { TrackerBottom = -1; return; }
+                if (hud == null || cam == null || hud.sins_circle == null) return -1;
                 var widgets = new System.Collections.Generic.List<UIWidget>();
                 widgets.AddRange(hud.sins_circle.GetComponentsInChildren<UIWidget>(false));
                 if (hud.sin_icons != null)
@@ -140,40 +171,53 @@ namespace GKQuestHelper
                         if (sp.y < lowest) lowest = sp.y; // screen y is bottom-up
                     }
                 }
-                TrackerBottom = lowest == float.MaxValue ? -1 : Screen.height - lowest;
+                bottom = lowest == float.MaxValue ? -1 : Screen.height - lowest;
             }
-            catch (Exception e) { TrackerBottom = -1; Log.LogDebug("tracker measure: " + e.Message); }
+            catch (Exception e) { bottom = -1; Log.LogDebug("tracker measure: " + e.Message); }
+            return bottom;
         }
 
         void OnGUI()
         {
-            if (!CfgEnabled.Value || !GameData.InGame || !Snap.Ok) return;
+            if (!CfgEnabled.Value || !GameData.InGame || !Snap.Ok) { Defer.Clear(); return; }
             GUI.depth = -1000;
             var oldMatrix = GUI.matrix;
+            bool recording = false;
             try
             {
                 float ui = Screen.height / 1080f * Mathf.Max(0.5f, CfgScale.Value);
                 UiScale = ui;
 
                 bool menus = false;
-                try { menus = CfgHideInMenus.Value && !BaseGUI.all_guis_closed; } catch { }
+                try { menus = !BaseGUI.all_guis_closed; } catch { }  // the arrow hides in menus; the panel stays up
 
                 // the research screen's pointer sits on top of the game's own window, in real screen pixels
                 ResearchPointer.Draw();
 
-                // trail + glow live in the world, so they use real screen pixels
-                if (!_journal.Open && !menus) _guide.Draw(Snap.Find(GuideId), this, ui);
-
                 if (_journal.Open)
                 {
+                    // the journal is our own window you opened on purpose: it stays on top
+                    Defer.Clear();
                     float js = Mathf.Min(Screen.width / Journal.VW, Screen.height / Journal.VH) * Mathf.Min(1f, Mathf.Max(0.5f, CfgScale.Value));
                     float ox = (Screen.width - Journal.VW * js) / 2f, oy = (Screen.height - Journal.VH * js) / 2f;
                     GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0), Quaternion.identity, new Vector3(js, js, 1));
                     GameArt.TextBoost = 1.5f; // the journal is a big window: text at the game's own 2x like its windows
                     try { _journal.Draw(Snap, this); }
                     finally { GameArt.TextBoost = 1f; }
+                    return;
                 }
-                else if (!Hidden && !menus)
+
+                // the arrow and the panel go under the game's own UI (speech bubbles, windows, hints)
+                var ev = Event.current;
+                if (ev.type == EventType.Repaint) recording = CfgBehindGameUi.Value && Defer.Begin();
+                // a click on a game bubble or window that covers the panel belongs to the game
+                bool gameTakesMouse = CfgBehindGameUi.Value && (ev.isMouse || ev.type == EventType.ScrollWheel) && !_overlay.Dragging && Defer.MouseOverGameUi;
+                if (gameTakesMouse) return;
+
+                // arrow + glow live in the world, so they use real screen pixels
+                if (!menus) _guide.Draw(Snap.Find(GuideId), this, ui);
+
+                if (!Hidden)
                 {
                     GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1));
                     _overlay.Draw(Snap, this);
@@ -181,7 +225,11 @@ namespace GKQuestHelper
                 }
             }
             catch (Exception e) { Log.LogWarning("Draw failed: " + e.Message); }
-            finally { GUI.matrix = oldMatrix; }
+            finally
+            {
+                GUI.matrix = oldMatrix;
+                if (recording) Defer.End();
+            }
         }
 
         void DrawToast()

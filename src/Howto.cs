@@ -21,7 +21,12 @@ namespace GKQuestHelper
     /// </summary>
     public static class Howto
     {
-        static Dictionary<string, List<CraftDefinition>> _byOut;
+        static Dictionary<string, List<CraftDefinition>> _byOut, _byBase = new Dictionary<string, List<CraftDefinition>>();
+        static readonly Dictionary<string, bool> _exists = new Dictionary<string, bool>();
+        static readonly Dictionary<string, int> _count = new Dictionary<string, int>();
+
+        /// <summary>Forget world and bag lookups from the last refresh.</summary>
+        public static void BeginRefresh() { _exists.Clear(); _count.Clear(); }
         static Dictionary<string, TechDefinition> _techOf;
         static Dictionary<string, ObjectCraftDefinition> _buildOf;
         static Dictionary<string, CraftDefinition> _upgradeTo;
@@ -39,6 +44,9 @@ namespace GKQuestHelper
                     if (o == null || o.id == "r" || o.id == "g" || o.id == "b") continue;
                     if (!_byOut.TryGetValue(o.id, out var l)) _byOut[o.id] = l = new List<CraftDefinition>();
                     l.Add(c);
+                    var ob = BaseId(o.id, out _);
+                    if (!_byBase.TryGetValue(ob, out var lb)) _byBase[ob] = lb = new List<CraftDefinition>();
+                    if (!lb.Contains(c)) lb.Add(c);
                 }
             }
             _techOf = new Dictionary<string, TechDefinition>();
@@ -107,6 +115,7 @@ namespace GKQuestHelper
         public static int Count(string id)
         {
             if (id == "money") return (int)(MainGame.me.player.data.money);
+            if (_count.TryGetValue(id, out var cached)) return cached;
             int n = 0;
             var b = BaseId(id, out int q);
             bool exact = q > 0;
@@ -115,6 +124,7 @@ namespace GKQuestHelper
                 if (it == null) continue;
                 if (exact ? it.id == id : (it.id == id || it.id.StartsWith(id + ":"))) n += it.value;
             }
+            _count[id] = n;
             return n;
         }
 
@@ -130,7 +140,11 @@ namespace GKQuestHelper
 
         static bool Exists(string obj)
         {
-            try { return WorldMap.GetWorldGameObjectsByObjId(obj)?.Any(o => o != null && !o.is_removed) ?? false; } catch { return false; }
+            if (_exists.TryGetValue(obj, out var hit)) return hit;
+            bool has;
+            try { has = WorldMap.GetWorldGameObjectsByObjId(obj)?.Any(o => o != null && !o.is_removed) ?? false; } catch { has = false; }
+            _exists[obj] = has;
+            return has;
         }
 
         static bool Unlocked(CraftDefinition c) => !c.needs_unlock || MainGame.me.save.unlocked_crafts.Contains(c.id);
@@ -222,7 +236,9 @@ namespace GKQuestHelper
         static CraftDefinition BestCraft(string id)
         {
             var b = BaseId(id, out _);
-            var list = _byOut.Where(kv => kv.Key == id || kv.Key == b || kv.Key.StartsWith(b + ":")).SelectMany(kv => kv.Value).Distinct().ToList();
+            var list = new List<CraftDefinition>();
+            if (_byOut.TryGetValue(id, out var l1)) list.AddRange(l1);
+            if (_byBase.TryGetValue(b, out var l2)) foreach (var c in l2) if (!list.Contains(c)) list.Add(c);
             if (list.Count == 0) return null;
             // skip "improve it" recipes that need the item itself; prefer unlocked, a bench you have, and the plain version
             return list.OrderByDescending(c => (c.needs.Any(n => n != null && (n.id == b || n.id.StartsWith(b + ":"))) ? -10 : 0)

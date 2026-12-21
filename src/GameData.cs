@@ -47,6 +47,66 @@ namespace GKQuestHelper
             }
         }
 
+        // ---- refresh spread over frames: one section per frame, so no single frame carries the whole cost ----
+        static Snapshot _pending;
+        static int _stage;
+        static readonly double[] _stageMs = new double[10];
+        static readonly string[] StageNames = { "quests", "npc tasks", "heard+visitors", "research", "achievements", "route", "guide", "finish" };
+        public static bool Refreshing => _pending != null;
+
+        /// <summary>Runs the next section of a refresh. Returns the finished snapshot after the last one, else null.</summary>
+        public static Snapshot Step()
+        {
+            if (!InGame) { _pending = null; return new Snapshot(); }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var s = _pending;
+            if (s == null)
+            {
+                s = _pending = new Snapshot();
+                _stage = 0;
+                s.Day = MainGame.me.save.day;
+                Store.EnsureLoaded();
+            }
+            var save = MainGame.me.save;
+            int st = _stage;
+            switch (st)
+            {
+                case 0:
+                    Safe("tech points", () =>
+                    {
+                        var p = MainGame.me.player;
+                        s.Red = (int)p.GetParam("r"); s.Green = (int)p.GetParam("g"); s.Blue = (int)p.GetParam("b");
+                    });
+                    Safe("quests", () => ReadQuests(save, s));
+                    break;
+                case 1: Safe("npc tasks", () => ReadNpcTasks(save, s)); break;
+                case 2: Safe("heard", () => ReadHeard(s)); Safe("visitors", () => ReadVisitors(save, s)); break;
+                case 3: Safe("research", () => ReadResearch(save, s)); break;
+                case 4: Safe("achievements", () => ReadAchievements(save, s)); break;
+                case 5: Safe("route", () => GKQuestHelper.Route.Build(s)); break;
+                case 6: Safe("guide", () => { s.DoNext = new List<Entry>(); s.Route = new List<Entry>(); s.Waiting = new List<Entry>(); Walkthrough.Build(s); }); break;
+                default:
+                    s.Quests = s.Quests.OrderByDescending(e => Store.IsPinned(e.Id)).ToList();
+                    s.Ok = true;
+                    break;
+            }
+            _stageMs[st] = sw.Elapsed.TotalMilliseconds;
+            _stage++;
+            if (st < 7) return null;
+            _pending = null;
+            return s;
+        }
+
+        /// <summary>The slowest section of the last refresh, for the log.</summary>
+        public static string SlowestStage()
+        {
+            int k = 0;
+            for (int i = 1; i < StageNames.Length; i++) if (_stageMs[i] > _stageMs[k]) k = i;
+            return StageNames[k] + " " + _stageMs[k].ToString("0") + " ms (all: " + string.Join(", ", StageNames.Select((n, i) => n + " " + _stageMs[i].ToString("0"))) + ")";
+        }
+
+        public static double SlowestMs => _stageMs.Take(StageNames.Length).Max();
+
         public static Snapshot Build()
         {
             var s = new Snapshot();
@@ -347,10 +407,43 @@ namespace GKQuestHelper
 
         static bool Parked(Vector2 p) => p.x > 12700 && p.x < 16500 && p.y > -6500 && p.y < -5900;
 
+        // an area of the map (sea cliffs, burned house): its build desk if it has one, else the object nearest its middle
+        static readonly Dictionary<string, WorldGameObject> _zoneSpot = new Dictionary<string, WorldGameObject>();
+        static readonly Dictionary<string, float> _zoneRetry = new Dictionary<string, float>();
+
+        static WorldGameObject InZone(string zone)
+        {
+            // scanning the whole map is slow: an area that came up empty is not looked for again for a minute
+            if (_zoneSpot.TryGetValue(zone, out var hit))
+            {
+                if (hit != null && !hit.is_removed) return hit;
+                if (hit == null && _zoneRetry.TryGetValue(zone, out var at) && UnityEngine.Time.unscaledTime < at) return null;
+            }
+            _zoneRetry[zone] = UnityEngine.Time.unscaledTime + 60f;
+            var inZone = new List<WorldGameObject>();
+            foreach (var o in WorldMap.objs)
+            {
+                if (o == null || o.is_removed) continue;
+                string z = null;
+                try { z = o.GetMyWorldZoneId(); } catch { }
+                if (z == zone) inZone.Add(o);
+            }
+            if (inZone.Count == 0) { _zoneSpot[zone] = null; return null; }
+            hit = inZone.FirstOrDefault(o => o.obj_id.EndsWith("_builddesk"));
+            if (hit == null)
+            {
+                var mid = new Vector2(inZone.Average(o => o.pos.x), inZone.Average(o => o.pos.y));
+                hit = inZone.OrderBy(o => (o.pos - mid).sqrMagnitude).First();
+            }
+            _zoneSpot[zone] = hit;
+            return hit;
+        }
+
         static WorldGameObject Find(string target)
         {
             if (string.IsNullOrEmpty(target)) return null;
             if (target.StartsWith("tag:")) return WorldMap.GetWorldGameObjectByCustomTag(target.Substring(4), true);
+            if (target.StartsWith("zone:")) return InZone(target.Substring(5));
             var list = WorldMap.GetWorldGameObjectsByObjId(target);
             if (list == null || list.Count == 0) return null;
             var me = MainGame.me.player.pos;
@@ -385,6 +478,12 @@ namespace GKQuestHelper
             if (e == null || e.NoWalk || !InGame) return null;
             try
             {
+                // guide steps: the first of their places that is actually in the world
+                foreach (var t in e.Targets)
+                {
+                    var w = Reachable(Find(t));
+                    if (w != null) return w;
+                }
                 var r = Reachable(ResolveRaw(e));
                 if (r != null) return r;
             }

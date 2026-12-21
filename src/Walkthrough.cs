@@ -16,6 +16,8 @@ namespace GKQuestHelper
         public int Sin;          // only possible on this day of the week (1..6), 0 = any day
         public string How;       // "item:ID xN; build:OBJ; craft:ID; tech:ID" -> research / build / gather / craft lines from the game data
         public string Avail;     // condition: when you can actually do this (null = the task in Done has been given to you)
+        public bool Night;       // the person or thing is only there at night
+        public string WaitText;  // what to tell you while Avail is not met (how the story gets you there)
     }
 
     /// <summary>One achievement (or a few earned together) as an ordered list of steps.</summary>
@@ -35,6 +37,7 @@ namespace GKQuestHelper
         public HashSet<string> AchDone = new HashSet<string>();
         public Dictionary<string, int> AchHave = new Dictionary<string, int>();
         public Dictionary<string, KnownNPC.TaskState.State> Tasks = new Dictionary<string, KnownNPC.TaskState.State>();
+        readonly Dictionary<string, KnownNPC.TaskState.State> _bareTasks = new Dictionary<string, KnownNPC.TaskState.State>();
         public HashSet<string> Npcs = new HashSet<string>(), Techs, Crafts, Zones, Phrases, OneTime;
         public HashSet<string> QuestsDone = new HashSet<string>(), QuestsOn = new HashSet<string>();
         public int Day;
@@ -57,7 +60,7 @@ namespace GKQuestHelper
             {
                 if (npc == null) continue;
                 c.Npcs.Add(npc.npc_id);
-                foreach (var t in npc.tasks) c.Tasks[npc.npc_id + "/" + t.id] = t.state;
+                foreach (var t in npc.tasks) { c.Tasks[npc.npc_id + "/" + t.id] = t.state; if (!c._bareTasks.ContainsKey(t.id)) c._bareTasks[t.id] = t.state; }
             }
             c.Techs = new HashSet<string>(save.unlocked_techs);
             c.Crafts = new HashSet<string>(save.unlocked_crafts);
@@ -78,8 +81,7 @@ namespace GKQuestHelper
         {
             if (Tasks.TryGetValue(key, out var s)) return s;
             // task ids are unique enough: also accept a bare task id
-            var hit = Tasks.FirstOrDefault(kv => kv.Key.EndsWith("/" + key));
-            return hit.Key != null ? hit.Value : KnownNPC.TaskState.State.Unknown;
+            return _bareTasks.TryGetValue(key, out var b) ? b : KnownNPC.TaskState.State.Unknown;
         }
 
         /// <summary>
@@ -91,6 +93,17 @@ namespace GKQuestHelper
         public bool Eval(string cond, string manualKey = null)
         {
             if (string.IsNullOrEmpty(cond)) return true;
+            string ck = manualKey == null ? cond : cond + "\u0001" + manualKey;
+            if (_evalCache.TryGetValue(ck, out var known)) return known;
+            bool r = EvalRaw(cond, manualKey);
+            _evalCache[ck] = r;
+            return r;
+        }
+
+        readonly Dictionary<string, bool> _evalCache = new Dictionary<string, bool>();
+
+        bool EvalRaw(string cond, string manualKey)
+        {
             foreach (var any in cond.Split('|'))
             {
                 bool all = true;
@@ -200,8 +213,13 @@ namespace GKQuestHelper
             return (text.Substring(0, i) + task + text.Substring(end)).Trim();
         }
 
+        static readonly Dictionary<string, KeyValuePair<float, List<Sub>>> _howCache = new Dictionary<string, KeyValuePair<float, List<Sub>>>();
+        static string _freshFor, _lastActive;
+
         public static void Build(Snapshot s)
         {
+            Howto.BeginRefresh();
+            _freshFor = Store.Data.ActiveGoal ?? _lastActive;
             var c = Ctx.Read();
             _live = new Dictionary<string, Step>();
             foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
@@ -233,6 +251,7 @@ namespace GKQuestHelper
             {
                 s.Active = s.DoNext.First(e => e.Id == "g_" + activeGoal.Id);
                 s.ActiveGoal = activeGoal;
+                _lastActive = activeGoal.Id;
                 s.ActiveStep = CurrentStep(activeGoal, c);
             }
             // the goal you're on goes first; a visitor who is only here today next; then route order
@@ -241,8 +260,22 @@ namespace GKQuestHelper
             // story tasks the game has given you that no goal covers yet: they move the story on, which opens goals
             foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
             {
-                var open = q.Steps.Where(x => !x.Done && x.TaskId != null && !covered.Contains(x.TaskId)).ToList();
-                if (open.Count == 0) continue;
+                var all = q.Steps.Where(x => !x.Done && x.TaskId != null && !covered.Contains(x.TaskId)).ToList();
+                // tasks the game shows early that only resolve much later: they wait, with the reason, instead of sitting in your queue
+                var open = all.Where(x => !LateTasks.ContainsKey(x.TaskId)).ToList();
+                if (open.Count == 0)
+                {
+                    var late = all.FirstOrDefault();
+                    if (late == null) continue;
+                    s.Waiting.Add(new Entry
+                    {
+                        Id = "story_" + q.Id, Kind = EntryKind.NpcTask, Tag = "Story", Badge = "later",
+                        Title = q.Title == "Your own goals" ? "Your story" : q.Title,
+                        From = "Story task", Sub = LateTasks[late.TaskId], StepText = late.Text, Waiting = LateTasks[late.TaskId],
+                        Why = late.Text, NoWalk = true,
+                    });
+                    continue;
+                }
                 var e = new Entry
                 {
                     Id = "story_" + q.Id,
@@ -268,6 +301,14 @@ namespace GKQuestHelper
             // no achievement step can be done right now: walk the story task instead
             if (s.Active == null && s.DoNext.Count > 0) s.Active = s.DoNext[0];
         }
+
+        /// <summary>Tasks the game lists early that can't be finished until much later, and why (from the game's dialogue).</summary>
+        static readonly Dictionary<string, string> LateTasks = new Dictionary<string, string>
+        {
+            { "actress_necklace", "The Necklace turns up at the end of the Astrologer's story: nothing to do for it yet" },
+            { "player_main", "The ending of the game: the portal on Witch Hill" },
+            { "player_portal", "Needs the six magical items: the last part of the story" },
+        };
 
         static IEnumerable<string> TaskIds(string cond)
         {
@@ -354,6 +395,14 @@ namespace GKQuestHelper
             string liveA = null, liveB = null;
             e.StepText = now == null ? "" : Live(now.Text, out liveA);
             e.StepDetail = now == null ? null : Live(now.Detail, out liveB);
+            // plan ahead: the next step, when it needs a certain day or the night (e.g. gather now, hand in on Snake's day)
+            if (now != null && cur + 1 < g.Steps.Length)
+            {
+                var nx = g.Steps[cur + 1];
+                var nxWhere = Where(nx, today);
+                if (nx.Night || nx.Sin > 0 || (NpcOf(nx.Target) is string nn && Schedule.IsWeeklyVisitor(nn)))
+                    e.StepDetail = (string.IsNullOrEmpty(e.StepDetail) ? "" : e.StepDetail + "\n") + "Then: " + Live(nx.Text, out _) + (nxWhere != null ? " (" + nxWhere + ")" : "");
+            }
             e.Sub = e.StepText;
             e.Where = now == null ? "" : Where(now, today) ?? "";
             if (now != null)
@@ -371,23 +420,34 @@ namespace GKQuestHelper
                 if (!c.Eval(AvailOf(now)))
                 {
                     var npc = NpcOf(now.Target);
-                    e.Waiting = npc != null
+                    e.Waiting = now.WaitText ?? (npc != null
                         ? "Not given yet: " + Text.LOr(npc, Text.Humanize(npc)) + " asks for this later in the story"
-                        : "Opens later in the story";
+                        : "Opens later in the story");
                 }
                 else if (sin > 0 && e.DueDay != today)
                     e.Waiting = "Only on " + Week.NameOfSin(sin) + " (" + Week.RelDays(e.DueDay, today) + ")";
+                else if (now.Night && !IsNight())
+                    e.Waiting = "Only at night: come back after dark";
                 if (e.Waiting != null) { e.Badge = "waiting"; e.Sub = e.Waiting; if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + "."; return e; }
 
                 // how to do it, from the game's recipes: the first unfinished line is where the trail goes
-                e.Subs = HowSubs(now);
-                var next = e.Subs.FirstOrDefault(x => !x.Done && (x.Target != null || x.TechId != null));
-                if (next != null && e.Subs.Any(x => !x.Done))
-                {
-                    e.TargetCustomTag = null; e.TargetObjId = null; e.TechId = null; e.NoWalk = false;
-                    if (next.TechId != null) { e.TechId = next.TechId; e.NoWalk = true; }
-                    else e.TargetObjId = next.Target;
-                }
+                // the goal you are on is worked out fresh every refresh; the rest at most every 10 seconds
+                string hk = g.Id + ":" + cur;
+                if (g.Id != _freshFor && _howCache.TryGetValue(hk, out var hc) && UnityEngine.Time.unscaledTime - hc.Key < 10f) e.Subs = hc.Value;
+                else { e.Subs = HowSubs(now); _howCache[hk] = new KeyValuePair<float, List<Sub>>(UnityEngine.Time.unscaledTime, e.Subs); }
+                // the trail tries each open line's place in order (a bench you haven't built can't be walked to),
+                // then the step's own place; research gets its own button and doesn't switch the trail off
+                var openSubs = e.Subs.Where(x => !x.Done).ToList();
+                e.TechId = openSubs.FirstOrDefault(x => x.TechId != null)?.TechId;
+                foreach (var x in openSubs) if (x.Target != null && !e.Targets.Contains(x.Target)) e.Targets.Add(x.Target);
+                var own = now.Target ?? (live != null ? "npc:" + live : null);
+                if (own != null && !own.StartsWith("tech:"))
+                    foreach (var part in own.Split('|'))
+                    {
+                        var t = part.StartsWith("npc:") ? part.Substring(4) : part;
+                        if (!e.Targets.Contains(t)) e.Targets.Add(t);
+                    }
+                if (e.Targets.Count > 0) e.NoWalk = false;
             }
             if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + ".";
             return e;
@@ -405,6 +465,7 @@ namespace GKQuestHelper
                 int d = Week.NextDayWithSin(today, sin);
                 parts.Add(Week.NameOfSin(sin) + (d == today ? " (today)" : " (" + Week.RelDays(d, today) + ")"));
             }
+            if (st.Night) parts.Add("at night");
             return parts.Count == 0 ? null : string.Join(" · ", parts);
         }
 
@@ -416,11 +477,18 @@ namespace GKQuestHelper
             return npc != null && Schedule.IsWeeklyVisitor(npc) ? (Schedule.For(npc)?.Sin ?? 0) : 0;
         }
 
+        static bool IsNight()
+        {
+            try { return TimeOfDay.me != null && TimeOfDay.me.is_night; } catch { return true; }
+        }
+
         static string NpcOf(string target) => target != null && target.StartsWith("npc:") ? target.Substring(4) : null;
 
         static void SetTarget(Entry e, string target)
         {
             if (string.IsNullOrEmpty(target)) { e.NoWalk = true; return; }
+            target = target.Split('|')[0];
+            if (target.StartsWith("zone:")) return;
             if (target.StartsWith("tag:")) e.TargetCustomTag = target.Substring(4);
             else if (target.StartsWith("npc:")) e.TargetObjId = target.Substring(4);
             else if (target.StartsWith("tech:")) { e.TechId = target.Substring(5); e.NoWalk = true; }

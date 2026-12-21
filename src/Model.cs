@@ -48,6 +48,7 @@ namespace GKQuestHelper
         public string TechId;        // research: the tech to open in the game's research screen
         public string StepText, StepDetail; // guide goals: the current step, resolved
         public List<Sub> Subs = new List<Sub>(); // guide goals: how to do the current step
+        public List<string> Targets = new List<string>(); // guide goals: places to walk to, best first (obj id or "tag:x")
         public string Waiting;       // guide goals you cannot do yet: why (shown in the journal)
 
         public int DueDay = -1;      // absolute game day, for heard events

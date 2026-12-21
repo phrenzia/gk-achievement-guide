@@ -1,17 +1,17 @@
 # GK Achievement Guide (Graveyard Keeper mod)
 
-A BepInEx 5 plugin that walks you through every achievement step by step, with a parchment "ledger" overlay under the day tracker, a full journal, and an in-world trail.
+A BepInEx 5 plugin that walks you through every achievement step by step, with a parchment "ledger" overlay under the day tracker, a full journal, and an arrow beside your character pointing where to go.
 
 ## In game
 
 | Key / action | What it does |
 |---|---|
-| Click the footsteps on a row | Tracks it: trail, marker and glow. Only one entry is tracked at a time; click again to stop. Greyed-out footsteps = not tracked |
+| Click the footsteps on a row | Tracks it: direction arrow, marker and glow. Only one entry is tracked at a time; click again to stop. Greyed-out footsteps = not tracked |
 | Click (or right-click) a row | Opens that entry in the journal |
 | Click a research row in Ongoing, or **Go ›** / **Show in research** in the journal | Closes the journal, opens the game's research screen on the right tab, and puts a pulsing gold frame around the tech to research |
 | Hover a row | Text that doesn't fit scrolls slowly to the end, then eases back |
 | **J** | Opens / closes the full Keeper's Journal (Esc also closes it) |
-| **G** | Shows / hides the trail |
+| **G** | Shows / hides the direction arrow and glow |
 | **F6** | Folds the overlay to one line, then hides it, then shows it again |
 | Drag the "Achievement Guide" title | Moves the panel (position is saved) |
 
@@ -27,7 +27,7 @@ A BepInEx 5 plugin that walks you through every achievement step by step, with a
 
 ## Settings
 
-`BepInEx/config/gkquesthelper.ledger.cfg` is created on first launch: panel position and scale, trail opacity, hotkeys, hide-in-menus, and dialogue logging.
+`BepInEx/config/gkquesthelper.ledger.cfg` is created on first launch: panel position and scale, arrow opacity, hotkeys, and dialogue logging. The panel stays up while game windows are open; the arrow hides until you close them. The panel and arrow sit underneath the game's own speech bubbles, windows and hints (`BehindGameUi`, on by default).
 
 Your heard events, notes and pins are saved per save slot in `BepInEx/config/GKQuestHelper/<save>.json`.
 Every NPC line is logged to `BepInEx/config/GKQuestHelper/dialogue_log.txt` (turn off with `LogDialogue`). Send that file over if a dated line wasn't caught.
@@ -45,5 +45,5 @@ Delete `BepInEx/plugins/GKQuestHelper`. To remove BepInEx itself, also delete `B
 
 * "Do Next" is a scoring heuristic over your save, not a hand-written walkthrough.
 * Heard detection reads English dialogue.
-* The trail is a straight line where the game's pathfinding has no route (e.g. indoors to outdoors).
+* The arrow points in a straight line, so it can point at a wall when the way round is longer (indoors to outdoors aims at the building entrance instead).
 * Achievement names come from internal IDs where the game has no display name.

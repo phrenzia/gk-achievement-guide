@@ -131,7 +131,8 @@ namespace GKQuestHelper
         {
             var old = GUI.color;
             GUI.color = Color.white;
-            GUI.DrawTexture(r, Solid(c));
+            var sol = Solid(c);
+            if (!Defer.Draw(r, sol, new Rect(0, 0, 1, 1))) GUI.DrawTexture(r, sol);
             GUI.color = old;
         }
 
@@ -139,7 +140,7 @@ namespace GKQuestHelper
         {
             var old = GUI.color;
             GUI.color = c;
-            GUI.DrawTexture(r, t);
+            if (!Defer.Draw(r, t, new Rect(0, 0, 1, 1))) GUI.DrawTexture(r, t);
             GUI.color = old;
         }
 

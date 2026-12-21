@@ -1,27 +1,23 @@
 using System;
-using System.Collections.Generic;
-using Pathfinding;
 using UnityEngine;
 
 namespace GKQuestHelper
 {
     /// <summary>
-    /// Board D: a faint dotted trail on the ground from you to the tracked target,
-    /// a marker over it, a soft glow ring around it, and an edge arrow when it is off-screen.
+    /// Board D: an arrow beside your character pointing at the tracked target, plus a soft glow ring and a marker
+    /// over the target when it's on screen. No pathfinding: the old breadcrumb trail asked the game's path finder
+    /// for a route every second, which caused hitches while walking.
     /// Drawn in the game window itself (screen space, following the world camera).
     /// </summary>
     public class Guide
     {
         WorldGameObject _target;
         string _targetFor;
-        float _nextResolve, _nextPath;
-        List<Vector3> _path;
-        Vector3 _pathFrom, _pathTo;
-        bool _pathPending;
+        float _nextResolve;
 
         public string Status = "";
 
-        public void Reset() { _target = null; _targetFor = null; _path = null; Status = ""; }
+        public void Reset() { _target = null; _targetFor = null; Status = ""; }
 
         Camera Cam
         {
@@ -35,55 +31,16 @@ namespace GKQuestHelper
         public void Update(Entry e)
         {
             if (e == null || !GameData.InGame) { Reset(); return; }
-            if (_targetFor != e.Id || Time.unscaledTime > _nextResolve || _target == null)
+            if (_targetFor != e.Id || Time.unscaledTime > _nextResolve || _target == null || _target.is_removed)
             {
-                if (_targetFor != e.Id) _path = null;
                 _targetFor = e.Id;
                 _target = GameData.ResolveTarget(e);
-                _nextResolve = Time.unscaledTime + 2f;
+                _nextResolve = Time.unscaledTime + (_target == null ? 3f : 2f);
                 Status = e.NoWalk ? "No walk needed" : _target == null ? "Can't find it nearby" : "";
             }
-            if (_target == null) return;
-
-            Vector3 from = MainGame.me.player.transform.position, to = _target.transform.position;
-            bool moved = (from - _pathFrom).sqrMagnitude > 0.25f || (to - _pathTo).sqrMagnitude > 0.25f;
-            if (!_pathPending && Time.unscaledTime > _nextPath && (moved || _path == null))
-            {
-                _nextPath = Time.unscaledTime + 0.75f;
-                RequestPath(from, to);
-            }
         }
 
-        void RequestPath(Vector3 from, Vector3 to)
-        {
-            try
-            {
-                if (AstarPath.active == null) { _path = null; return; }
-                _pathPending = true;
-                var p = ABPath.Construct(from, to, OnPath);
-                AstarPath.StartPath(p);
-                _pathFrom = from; _pathTo = to;
-            }
-            catch (Exception ex)
-            {
-                _pathPending = false;
-                _path = null;
-                Plugin.Log.LogDebug("path request failed: " + ex.Message);
-            }
-        }
-
-        void OnPath(Path p)
-        {
-            _pathPending = false;
-            try
-            {
-                if (p == null || p.error || p.vectorPath == null || p.vectorPath.Count < 2) { _path = null; return; }
-                _path = new List<Vector3>(p.vectorPath);
-            }
-            catch { _path = null; }
-        }
-
-        Vector2 ToGui(Camera cam, Vector3 world)
+        static Vector2 ToGui(Camera cam, Vector3 world)
         {
             var sp = cam.WorldToScreenPoint(world);
             return new Vector2(sp.x, Screen.height - sp.y);
@@ -96,43 +53,19 @@ namespace GKQuestHelper
             var cam = Cam;
             if (cam == null) return;
 
-            Vector3 playerW = MainGame.me.player.transform.position;
-            Vector3 targetW = _target.transform.position;
-            Vector2 me = ToGui(cam, playerW);
-            Vector2 tg = ToGui(cam, targetW);
+            Vector2 me = ToGui(cam, MainGame.me.player.transform.position);
+            Vector2 tg = ToGui(cam, _target.transform.position);
             var screen = new Rect(0, 0, Screen.width, Screen.height);
             bool onScreen = screen.Contains(tg);
-            float alpha = Mathf.Clamp01(p.CfgTrailOpacity.Value);
+            float alpha = Mathf.Clamp01(Mathf.Max(0.6f, p.CfgTrailOpacity.Value));
+            string label = Text.Short(string.IsNullOrEmpty(e.Where) ? e.Title : e.Where, 38);
 
-            // --- breadcrumbs ---
-            var pts = new List<Vector2>();
-            if (_path != null) { pts.Add(me); foreach (var w in _path) pts.Add(ToGui(cam, w)); pts.Add(tg); }
-            else { pts.Add(me); pts.Add(tg); }
-
-            float spacing = 26f * ui, dot = 9f * ui, carry = spacing * 0.8f;
-            var crumb = new Color(Ledger.Parchment2.r, Ledger.Parchment2.g, Ledger.Parchment2.b, alpha);
-            for (int i = 0; i < pts.Count - 1; i++)
-            {
-                Vector2 a = pts[i], b = pts[i + 1];
-                float len = Vector2.Distance(a, b);
-                float t = carry;
-                while (t < len)
-                {
-                    var q = Vector2.Lerp(a, b, t / len);
-                    if (Vector2.Distance(q, me) > 28 * ui && Vector2.Distance(q, tg) > 34 * ui && screen.Contains(q))
-                        Ledger.Tint(new Rect(q.x - dot / 2, q.y - dot / 2, dot, dot), Ledger.Circle, crumb);
-                    t += spacing;
-                }
-                carry = t - len;
-            }
-
-            string label = Text.Short(e.Title, 38);
+            var center = tg + new Vector2(0, -14 * ui);
             if (onScreen)
             {
                 // glow ring around the thing to use / talk to
                 float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f);
                 float rad = 46f * ui * pulse;
-                var center = tg + new Vector2(0, -14 * ui);
                 Ledger.Tint(new Rect(center.x - rad * 1.3f, center.y - rad * 0.75f, rad * 2.6f, rad * 1.5f), Ledger.Ring, new Color(Ledger.Gold.r, Ledger.Gold.g, Ledger.Gold.b, 0.9f));
 
                 // marker pin + label above
@@ -144,25 +77,45 @@ namespace GKQuestHelper
                 Ledger.Label(pinR, e.Kind == EntryKind.Heard ? "!" : e.Kind == EntryKind.NpcTask ? "?" : "*", Mathf.RoundToInt(14 * ui), Ledger.Parchment2, FontStyle.Bold, TextAnchor.MiddleCenter);
                 Tag(new Vector2(center.x, pinR.yMax + 4 * ui), label, ui, TextAnchor.UpperCenter);
             }
-            else
+
+            // the arrow beside you; gone once you're standing next to the target
+            var chest = me + new Vector2(0, -30 * ui);
+            Vector2 delta = center - chest;
+            if (onScreen && delta.magnitude < 150 * ui) return;
+            Vector2 dir = delta.sqrMagnitude < 0.01f ? Vector2.right : delta.normalized;
+            float orbit = 62f * ui;
+            Vector2 at = chest + dir * orbit;
+            DrawArrow(at, dir, ui, alpha);
+            if (!onScreen)
             {
-                // arrow on the screen edge pointing at the target
-                Vector2 dir = (tg - me).normalized;
-                if (dir.sqrMagnitude < 0.01f) dir = Vector2.right;
-                float m = 36f * ui;
-                var inner = new Rect(m, m, Screen.width - 2 * m, Screen.height - 2 * m);
-                Vector2 edge = EdgePoint(me, dir, inner);
-                var old = GUI.matrix;
-                float ang = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
-                GUIUtility.RotateAroundPivot(ang + 45f, edge);
-                float s = 18f * ui;
-                Ledger.Fill(new Rect(edge.x - s / 2 - 2, edge.y - s / 2 - 2, s + 4, s + 4), Ledger.Edge);
-                Ledger.Fill(new Rect(edge.x - s / 2, edge.y - s / 2, s, s), Ledger.Rust);
-                GUI.matrix = old;
-                var anchor = dir.x > 0.3f ? TextAnchor.MiddleRight : dir.x < -0.3f ? TextAnchor.MiddleLeft : dir.y > 0 ? TextAnchor.LowerCenter : TextAnchor.UpperCenter;
-                Vector2 off = -dir * 26f * ui;
-                Tag(edge + off, label + "  (" + Compass(dir) + ")", ui, anchor);
+                var anchor = dir.x > 0.3f ? TextAnchor.MiddleLeft : dir.x < -0.3f ? TextAnchor.MiddleRight : dir.y > 0 ? TextAnchor.UpperCenter : TextAnchor.LowerCenter;
+                Tag(at + dir * 22f * ui, label + "  (" + Compass(dir) + ")", ui, anchor);
             }
+        }
+
+        /// <summary>A chunky chevron pointing along <paramref name="dir"/>, centred on <paramref name="at"/>.</summary>
+        static void DrawArrow(Vector2 at, Vector2 dir, float ui, float alpha)
+        {
+            var old = GUI.matrix;
+            float ang = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            float len = 16f * ui, thick = 6f * ui, o = 2f * ui;
+            var gold = new Color(Ledger.Gold.r, Ledger.Gold.g, Ledger.Gold.b, alpha);
+            var edge = new Color(Ledger.Edge.r, Ledger.Edge.g, Ledger.Edge.b, alpha);
+            // two arms of the chevron meeting at the tip (at + dir * len/2)
+            var tip = at + dir * (len * 0.5f);
+            foreach (float arm in new[] { 135f, -135f })
+            {
+                GUI.matrix = old;
+                GUIUtility.RotateAroundPivot(ang + arm, tip);
+                Ledger.Fill(new Rect(tip.x - o, tip.y - thick / 2 - o, len + 2 * o, thick + 2 * o), edge);
+            }
+            foreach (float arm in new[] { 135f, -135f })
+            {
+                GUI.matrix = old;
+                GUIUtility.RotateAroundPivot(ang + arm, tip);
+                Ledger.Fill(new Rect(tip.x, tip.y - thick / 2, len, thick), gold);
+            }
+            GUI.matrix = old;
         }
 
         static string Compass(Vector2 d)

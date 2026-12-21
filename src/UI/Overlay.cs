@@ -16,6 +16,7 @@ namespace GKQuestHelper
         public int Page;
         public Rect LastRect; // in virtual units, for mouse-over checks
         bool _drag;
+        public bool Dragging => _drag;
         string _tip;
         Vector2 _dragOff;
 
@@ -130,7 +131,7 @@ namespace GKQuestHelper
             string where = e?.Where;
             float titleH = e == null ? 0 : Ledger.Height(e.Title, tw, 15, FontStyle.Bold);
             float stepH = st == null ? 0 : Ledger.Height(st.Text, tw, 14, FontStyle.Bold);
-            float detH = string.IsNullOrEmpty(st?.Detail) ? 0 : Mathf.Min(Ledger.Height(st.Detail, tw, 12), 80);
+            float detH = string.IsNullOrEmpty(st?.Detail) ? 0 : Mathf.Min(Ledger.Height(st.Detail, tw, 12), 120);
             float whereH = string.IsNullOrEmpty(where) ? 0 : Ledger.Height(where, tw, 12, FontStyle.Bold);
             // the how-to: the open lines first, a couple of finished ones for context
             var subs = e?.Subs ?? new List<Sub>();
@@ -226,21 +227,24 @@ namespace GKQuestHelper
             // controls: trail, back, done, next goal
             bool trailing = p.GuideId == Plugin.ActiveGuideId && p.TrailOn;
             bool research = !string.IsNullOrEmpty(e.TechId);
+            float bx = ix + 10;
+            if (!e.NoWalk && Ledger.FeetToggle(new Rect(bx, ty + 1, 26, 26), trailing, ref _tip))
+            { if (trailing) p.TrailOn = false; else p.SetGuide(Plugin.ActiveGuideId); }
+            bx += 32;
             if (research)
             {
-                if (Ledger.Button(new Rect(ix + 10, ty, 30, 28), "R", Ledger.Dark, Ledger.Yellow, 13)) p.GoToResearch(e);
-                if (new Rect(ix + 10, ty, 30, 28).Contains(Event.current.mousePosition)) _tip = "Open the research you need in the tech tree";
+                var rb = new Rect(bx, ty, 26, 28);
+                if (Ledger.Button(rb, "R", Ledger.Dark, Ledger.Yellow, 13)) p.GoToResearch(e);
+                if (rb.Contains(Event.current.mousePosition)) _tip = "Open the research you need in the tech tree";
             }
-            else if (CanTrack(e) && Ledger.FeetToggle(new Rect(ix + 10, ty + 1, 26, 26), trailing, ref _tip))
-            { if (trailing) p.TrailOn = false; else p.SetGuide(Plugin.ActiveGuideId); }
-            float bx = ix + 44;
+            bx = ix + 44 + (research ? 26 : 0);
             bool canBack = g != null && s.ActiveStep > 0 && Store.Data.DoneAdvice.Contains(Walkthrough.ManualKey(g, s.ActiveStep - 1));
-            if (Ledger.Button(new Rect(bx, ty, 40, 28), "<", Ledger.Dark, Ledger.Text, 13, canBack))
+            if (Ledger.Button(new Rect(bx, ty, research ? 30 : 40, 28), "<", Ledger.Dark, Ledger.Text, 13, canBack))
             { Store.Data.DoneAdvice.Remove(Walkthrough.ManualKey(g, s.ActiveStep - 1)); Store.MarkDirty(); p.RefreshSoon(); }
-            bx += 44;
-            if (Ledger.Button(new Rect(bx, ty, 96, 28), "Step done", Ledger.Green, Ledger.Text, 12, st != null && g != null))
+            bx += research ? 34 : 44;
+            if (Ledger.Button(new Rect(bx, ty, research ? 80 : 96, 28), "Step done", Ledger.Green, Ledger.Text, 12, st != null && g != null))
             { Store.Data.DoneAdvice.Add(Walkthrough.ManualKey(g, s.ActiveStep)); Store.MarkDirty(); p.RefreshSoon(); }
-            bx += 100;
+            bx += research ? 84 : 100;
             var goalsNow = s.DoNext.Where(o => o.Id.StartsWith("g_")).ToList();
             if (Ledger.Button(new Rect(bx, ty, ix + iw - 10 - bx, 28), "Next goal >", Ledger.Dark, Ledger.Text, 12, goalsNow.Count > 1 || (g == null && goalsNow.Count > 0)))
             {

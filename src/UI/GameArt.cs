@@ -16,15 +16,19 @@ namespace GKQuestHelper
 
         static readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
         static float _nextSpriteScan;
+        static readonly HashSet<string> NoSprite = new HashSet<string>();
 
         public static Sprite Sprite(string name)
         {
             if (Sprites.TryGetValue(name, out var s) && s != null) return s;
-            if (Time.unscaledTime < _nextSpriteScan) return null;
-            _nextSpriteScan = Time.unscaledTime + 2f;
+            // scanning every sprite in the game is slow (a visible hitch): never rescan for a name a full in-game scan missed
+            if (NoSprite.Contains(name) || Time.unscaledTime < _nextSpriteScan) return null;
+            _nextSpriteScan = Time.unscaledTime + 5f;
             foreach (var sp in Resources.FindObjectsOfTypeAll<Sprite>())
                 if (sp != null && !Sprites.ContainsKey(sp.name)) Sprites[sp.name] = sp;
-            return Sprites.TryGetValue(name, out s) ? s : null;
+            if (Sprites.TryGetValue(name, out s)) return s;
+            if (GameData.InGame) NoSprite.Add(name);
+            return null;
         }
 
         /// <summary>Screen pixels per art pixel for panels: matches the game's own UI (2x at 1080p).</summary>
@@ -62,7 +66,7 @@ namespace GKQuestHelper
                     var dst = new Rect(xs[ix], ys[iy], xs[ix + 1] - xs[ix], ys[iy + 1] - ys[iy]);
                     if (dst.width <= 0 || dst.height <= 0) continue;
                     var uv = new Rect(us[ix] / tw, vs[iy + 1] / th, (us[ix + 1] - us[ix]) / tw, (vs[iy] - vs[iy + 1]) / th);
-                    GUI.DrawTextureWithTexCoords(dst, tex, uv);
+                    if (!Defer.Draw(dst, tex, uv)) GUI.DrawTextureWithTexCoords(dst, tex, uv);
                 }
             GUI.color = old;
             return true;
@@ -76,7 +80,8 @@ namespace GKQuestHelper
             if (Event.current.type != EventType.Repaint) return true;
             var tex = sp.texture; var tr = sp.textureRect;
             var old = GUI.color; GUI.color = tint ?? Color.white;
-            GUI.DrawTextureWithTexCoords(r, tex, new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+            var wuv = new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height);
+            if (!Defer.Draw(r, tex, wuv)) GUI.DrawTextureWithTexCoords(r, tex, wuv);
             GUI.color = old;
             return true;
         }
@@ -114,7 +119,7 @@ namespace GKQuestHelper
             if (Event.current.type != EventType.Repaint) return true;
             var uv = new Rect(sd.x / (float)tex.width, 1f - (sd.y + sd.height) / (float)tex.height, sd.width / (float)tex.width, sd.height / (float)tex.height);
             var old = GUI.color; GUI.color = tint ?? Color.white;
-            GUI.DrawTextureWithTexCoords(r, tex, uv);
+            if (!Defer.Draw(r, tex, uv)) GUI.DrawTextureWithTexCoords(r, tex, uv);
             GUI.color = old;
             return true;
         }
@@ -455,7 +460,8 @@ namespace GKQuestHelper
                 // snap to whole screen pixels so the pixel font stays crisp
                 float k = GUI.matrix.m00;
                 sxp = Mathf.Round(sxp * k) / k; syp = Mathf.Round(syp * k) / k;
-                GUI.DrawTexture(new Rect(sxp, syp, w, h), b.Tex);
+                var tr2 = new Rect(sxp, syp, w, h);
+                if (!Defer.Draw(tr2, b.Tex, new Rect(0, 0, 1, 1))) GUI.DrawTexture(tr2, b.Tex);
                 y += lh + gap;
             }
             if (clip) GUI.EndGroup();

@@ -14,8 +14,8 @@ namespace GKQuestHelper
     {
         const string Base = null, SS = "Stranger Sins", GC = "Game of Crone", BSS = "Better Save Soul";
 
-        static GStep St(string text, string done, string target = null, string where = null, string detail = null, int sin = 0, string how = null, string avail = null)
-            => new GStep { Text = text, Done = done, Target = target, Where = where, Detail = detail, Sin = sin, How = how, Avail = avail };
+        static GStep St(string text, string done, string target = null, string where = null, string detail = null, int sin = 0, string how = null, string avail = null, bool night = false, string wait = null)
+            => new GStep { Text = text, Done = done, Target = target, Where = where, Detail = detail, Sin = sin, How = how, Avail = avail, Night = night, WaitText = wait };
 
         static Goal G(string id, string title, string chain, string dlc, string[] ach, string unlock, string hint, string warn, params GStep[] steps)
             => new Goal { Id = id, Title = title, Chain = chain, Dlc = dlc, Ach = ach ?? new string[0], Unlock = unlock, UnlockHint = hint, Warn = warn, Steps = steps };
@@ -36,7 +36,7 @@ namespace GKQuestHelper
                 St("Bury your first body in a prepared grave", "ach:bury_1_body", GraveDesk, "Graveyard"),
                 St("Cut a slice of flesh from a body on the morgue table", "ach:first_slice", Morgue, "Morgue"),
                 St("Repair the garden next to your house", "ach:fix_garden", Garden),
-                St("Repair the stone bridge", "ach:fix_bridge"),
+                St("Repair the stone bridge", "ach:fix_bridge", "bridge_stn_broken|bridge_stn_repaired"),
                 St("Take a skull from a body and give it to the Astrologer", "task:astrologer_skull | ach:astro_skull", "npc:npc_astrologer", "Lighthouse", how: "item:skull x1", avail: "true"),
                 St("Bury 10 bodies", "ach:bury_10_bodies", GraveDesk, "Graveyard")),
 
@@ -112,7 +112,7 @@ namespace GKQuestHelper
 
             G("fame", "On every shelf", "The Merchant", Base, A("merch_5_fame"), "ach:merch_deal", "after Graveyard Veggies", null,
                 St("Discuss strategy with the Merchant", "task:merchant_strategy", "npc:npc_merchant"),
-                St("Print 50 Flyers", "item:flyer:flyer_bad>=50 | task:merchant_marketing", null, null, "Each 10 Flyers handed in at the Trade Office table = 1 Fame.", how: "item:flyer:flyer_bad x50", avail: "task:merchant_strategy"),
+                St("Print 50 Flyers", "item:flyer:flyer_bad>=50 | task:merchant_marketing", "mf_printing_press_2|mf_printing_press|desk", "Printing press", "Each 10 Flyers handed in at the Trade Office table = 1 Fame.", how: "item:flyer:flyer_bad x50", avail: "task:merchant_strategy"),
                 St("Raise the company's marketing to 3 (hand Flyers in at the Trade Office table)", "task:merchant_marketing", "npc:npc_merchant"),
                 St("Get Ms Charm's support", "task:merchant_support", "npc:npc_actress", "Dead Horse tavern"),
                 St("Sell 7 crates through the company", "task:merchant_sales", "npc:npc_merchant"),
@@ -145,13 +145,13 @@ namespace GKQuestHelper
             // ---------------- the Inquisitor ----------------
             G("witchhill", "Night watch", "The Inquisitor", Base, A("witch_hill"), "taskseen:inquisitor_talk", "the Inquisitor asks to meet you", null,
                 St("Meet the Inquisitor on Witch Hill", "task:inquisitor_talk", "npc:npc_inquisitor", "Witch Hill"),
-                St("Make 10 silver-star wines for the guards", "task:inquisitor_wine | ach:witch_hill", null, "Vineyard, west of Witch Hill", "Grapes grown with Quality fertilizer make better wine.",
+                St("Make 10 silver-star wines for the guards", "task:inquisitor_wine | ach:witch_hill", "vineyard_builddesk", "Vineyard, west of Witch Hill", "Grapes grown with Quality fertilizer make better wine.",
                     how: "item:bottle_red_vine:2 x10"),
                 St("Get rid of the guards at Witch Hill", "task:inquisitor_guards | ach:witch_hill", WitchHill, "Witch Hill")),
 
             G("winemaker", "Winemaker", "Food", Base, A("craft_gold_wine"), "tech:Winemaking", "research Winemaking", null,
-                St("Grow grapes at the vineyard west of Witch Hill with Quality fertilizer", "item:fruit:grapes_crop:3>=30 | ach:craft_gold_wine", null, "Vineyard, west of Witch Hill", "Gold-star grapes make gold-star wine most often."),
-                St("Make red wine until a bottle comes out gold-star", "ach:craft_gold_wine", "mf_barrel_mid", null, how: "item:bottle_red_vine:3 x1")),
+                St("Grow grapes at the vineyard west of Witch Hill with Quality fertilizer", "item:fruit:grapes_crop:3>=30 | ach:craft_gold_wine", "vineyard_builddesk", "Vineyard, west of Witch Hill", "Gold-star grapes make gold-star wine most often."),
+                St("Make red wine until a bottle comes out gold-star", "ach:craft_gold_wine", "mf_barrel_mid|vineyard_builddesk", "Wine making barrel", how: "item:bottle_red_vine:3 x1")),
 
             G("burgers", "Not a hot dog", "The Inquisitor", Base, A("burger_seller"), "taskseen:inquisitor_tent | ach:burger_seller", "the Inquisitor asks for a snack tent", null,
                 St("Build the Buffet tent on Witch Hill", "task:inquisitor_tent | ach:burger_seller", WitchHill, "Witch Hill", how: "craft:place_tent_and_stall"),
@@ -168,42 +168,61 @@ namespace GKQuestHelper
                 St("A week after the dark organs the Inquisitor asks for more evidence: choose 'About Gerry'", "ach:betray_gerry", "npc:npc_inquisitor", "Witch Hill")),
 
             // ---------------- Snake ----------------
-            G("necro", "A book with funny pictures", "Snake", Base, A("necronomicon"), "taskseen:snake_key | taskseen:snake_necronomicon", "Snake asks you to open the gate", null,
-                St("Study the Key and open the metal gate", "task:snake_key | ach:necronomicon", "npc:npc_cultist", "Cellar"),
-                St("Get the Necronomicon", "task:snake_necronomicon | item:necronomicon>=1 | ach:necronomicon", null, null, "@live:npc_cultist"),
-                St("Give it to Snake", "ach:necronomicon", "npc:npc_cultist", "Cellar")),
+            // His order, from his own dialogue: key and gate -> Bucket of Blood + Bloody Nails -> the ritual that summons a chicken
+            // -> the real Necronomicon -> decorate the dark temple -> the Damask Sword ritual -> the vampire hunter -> golden apple,
+            // dark heart -> father. He's at the gate in the Church Cellar every Day of Envy (actress_2b_1a_6_1).
+            G("chicken", "Summon a chicken", "Snake", Base, A("summon_snake"), "taskseen:snake_key | ach:summon_snake", "Ms Charm sends you to Snake with her Fake Coins", null,
+                St("Make the Key from Snake's Instructions and open the metal gate with him", "task:snake_key | ach:summon_snake", "npc:npc_cultist", "Church Cellar",
+                    "Snake waits at the gate in the Church Cellar every Day of Envy. Give him the Key there and he lets you into the dungeon."),
+                St("Get a Bucket of Blood and 5 Bloody Nails from the dungeon", "item:pail_blood>=1 & item:nails_bloody>=5 | ach:summon_snake", Dungeon, "Dungeon, behind the gate in the Church Cellar",
+                    "The dungeon is open any day. Bloody Nails drop from the Iron Maidens on its first levels; a Bucket of Blood is in the chest on level 5, or make one. Take a sword and food.",
+                    how: "item:pail_blood x1; item:nails_bloody x5", avail: "taskseen:snake_blood"),
+                St("Give Snake the Bucket and the Nails and watch his ritual", "ach:summon_snake", "npc:npc_cultist", "Church Cellar",
+                    "In his dialogue: 'Give the Bucket of Blood' and 'Give the Bloody Nails'. Once both are in, he starts the ritual and a chicken appears.", avail: "taskseen:snake_blood")),
 
-            G("chicken", "Summon a chicken", "Snake", Base, A("summon_snake"), "taskseen:snake_blood | ach:summon_snake", "Snake asks for blood and nails", null,
-                St("Get a Bucket of blood and 5 Bloody nails", "task:snake_blood | ach:summon_snake", Dungeon, "Dungeon",
-                    "Bloody nails drop from Iron Maidens in the dungeon. The bucket is in the chest on dungeon level 5, or make one.", how: "item:pail_blood x1; item:nails_bloody x5"),
-                St("Bring them to Snake and watch his ritual", "task:snake_help | ach:summon_snake", "npc:npc_cultist", "Cellar", avail: "task:snake_blood")),
-
-            G("dungeon", "Dungeon depths", "The dungeon", Base, A("dungeon_1", "dungeon_2", "dungeon_3"), "taskseen:snake_blood | ach:dungeon_1", "Snake sends you into the dungeon", null,
+            G("dungeon", "Dungeon depths", "The dungeon", Base, A("dungeon_1", "dungeon_2", "dungeon_3"), "task:snake_key | ach:dungeon_1", "Snake opens the dungeon gate with you", null,
                 St("Clear dungeon level 5", "ach:dungeon_1", Dungeon, "Dungeon"),
-                St("Get a strong sword: the Damask sword, from Koukol at the Mountain Fort at night (150 silver)", "item:sword_damask>=1 | item:sword_damask_gem>=1 | ach:dungeon_2", "npc:npc_hunchback", "Mountain Fort, at night"),
+                St("Get a strong sword: the Damask sword, from Koukol at the Mountain Fort at night (150 silver)", "item:sword_damask>=1 | item:sword_damask_gem>=1 | ach:dungeon_2", "npc:npc_hunchback", "Mountain Fort, at night", night: true),
                 St("Clear dungeon level 10", "ach:dungeon_2", Dungeon, "Dungeon", "Level 11 stays blocked until you're further into Snake's quests."),
-                St("Clear dungeon level 15 (grab the Golden Apple for Snake)", "ach:dungeon_3", Dungeon, "Dungeon", avail: "taskseen:snake_aple | ach:dungeon_2")),
+                St("Clear dungeon level 15 (grab the Golden Apple for Snake)", "ach:dungeon_3", Dungeon, "Dungeon", avail: "taskseen:snake_aple | ach:dungeon_2",
+                    wait: "Level 11 opens later in Snake's story: keep doing his goals")),
 
-            G("shrine", "Simple but stylish", "Snake", Base, A("decore_dtemple"), "taskseen:snake_stars | ach:decore_dtemple", "Snake asks you to improve the dark church", null,
+            G("necro", "A book with funny pictures", "Snake", Base, A("necronomicon"), "ach:summon_snake | taskseen:snake_necronomicon | ach:necronomicon", "after Snake's chicken ritual he wants the real Necronomicon", null,
+                St("Ask the Astrologer about the Necronomicon", "phrase:@light_keeper_book | item:necronomicon>=1 | ach:necronomicon", "npc:npc_astrologer", "Lighthouse",
+                    "Use 'What about the Necronomicon?'. He took it from the University and gave it to his friend, the Lighthouse Keeper.",
+                    avail: "phrase:@astrologer_necronamicon | phrase:@light_keeper_book | taskseen:snake_necronomicon"),
+                St("Trade the Lighthouse Keeper a bunch of Maggots for the book", "item:necronomicon>=1 | ach:necronomicon", "npc:npc_light_keeper", "Lighthouse",
+                    "Ask him 'About that book...': he trades it for Maggots. Maggots come out of the compost heap (rotting crop waste) and are sold as fishing bait.",
+                    avail: "phrase:@light_keeper_book"),
+                St("Give the Necronomicon to Snake", "ach:necronomicon", "npc:npc_cultist", "Church Cellar")),
+
+            G("shrine", "Simple but stylish", "Snake", Base, A("decore_dtemple"), "taskseen:snake_help | taskseen:snake_stars | ach:decore_dtemple", "after you bring Snake the Necronomicon", null,
+                St("Ask Snake how you can help with the ritual", "taskseen:snake_stars | ach:decore_dtemple", "npc:npc_cultist", "Church Cellar",
+                    "He wants the dark temple as scary as his orphanage, no crosses, and two fountains of blood.", avail: "phrase:@snake_help | taskseen:snake_help"),
                 St("Decorate the sacrifice zone at the Dark Design Desk (fills both fountains too)", "ach:decore_dtemple", DarkDesk, "Dark shrine", null,
                     how: "item:skull x24; item:wood_balk_1 x8; item:pumpkin_crop x4; item:stone_plate_2 x10; item:polishing_paste x10; item:repair_stn x2; item:blood x20")),
 
-            G("hunter", "Side quest", "Snake", Base, A("kill_witcher"), "taskseen:snake_trap | ach:kill_witcher", "Snake asks for help with a trap", null,
-                St("Bring a wooden plank to Snake's trap near Witch Hill and deal with the Vampire Hunter", "ach:kill_witcher", WitchHill, "Near Witch Hill", how: "item:wooden_plank x1")),
-
-            G("father", "A father and a son", "Snake", Base, A("hidden_imyourfather"), "taskseen:snake_sword | ach:hidden_imyourfather", "after Snake's ritual", null,
-                St("Get a Damask Sword for Snake", "task:snake_sword | ach:hidden_imyourfather", "npc:npc_hunchback", "Koukol, Mountain Fort at night"),
+            G("father", "A father and a son", "Snake", Base, A("hidden_imyourfather"), "taskseen:snake_sword | ach:hidden_imyourfather", "after the dark temple is ready", null,
+                St("Get a Damask Sword (Koukol at the Mountain Fort, at night, 150 silver) and show it to Snake", "task:snake_sword | ach:hidden_imyourfather", "npc:npc_hunchback", "Koukol, Mountain Fort at night", night: true),
                 St("Return to the Dark Church", "task:snake_back | ach:hidden_imyourfather", "npc:npc_cultist"),
                 St("Bring a Golden Apple from dungeon level 15", "task:snake_aple | ach:hidden_imyourfather", Dungeon),
                 St("Bring a Dark Heart for the ritual", "task:snake_dark | ach:hidden_imyourfather", "npc:npc_cultist"),
                 St("Keep helping Snake: @live:npc_cultist", "ach:hidden_imyourfather", "npc:npc_cultist", avail: "task:snake_dark")),
+
+            G("hunter", "Side quest", "Snake", Base, A("kill_witcher"), "taskseen:snake_trap | ach:kill_witcher", "after Snake's sword ritual, a vampire hunter comes for him", null,
+                St("Bring a wooden plank to Snake's trap near Witch Hill and deal with the Vampire Hunter", "ach:kill_witcher", WitchHill, "Near Witch Hill", how: "item:wooden_plank x1")),
 
             // ---------------- the Astrologer ----------------
             G("book", "Best seller", "The Astrologer", Base, A("astro_book"), "taskseen:astrologer_diary | ach:astro_book", "the Astrologer asks about the old keeper's diary",
                 "Never give him Research Obsidian instead of a book: it skips this achievement for good.",
                 St("Collect the old keeper's Diary from the church cellar", "task:astrologer_diary", "cellar_builddesk", "Church cellar"),
                 St("Get some Acid to read the second part of the Diary", "task:astrologer_acid", "alchemy_builddesk", "Alchemy room"),
-                St("Get Restoration Tools", "task:astrologer_tools", "npc:npc_astrologer", "Lighthouse"),
+                St("Ask the Astrologer where to find Restoration Tools", "phrase:@snake_instrument | task:astrologer_tools", "npc:npc_astrologer", "Lighthouse",
+                    "Use 'About those Restoration Tools...'. The Inquisition destroyed them all; he sends you to Snake's black market.", avail: "taskseen:astrologer_tools"),
+                St("Ask Snake for Restoration Tools", "phrase:@snake_instrument_ready | task:astrologer_tools", "npc:npc_cultist", "Church Cellar",
+                    "He won't take money: he wants help with his own plans first ('quid pro quo').", avail: "phrase:@snake_instrument | phrase:@snake_instrument_ready"),
+                St("Get the tools from Snake and give them to the Astrologer", "task:astrologer_tools", "npc:npc_cultist", "Church Cellar", avail: "phrase:@snake_instrument_ready",
+                    wait: "Snake hands them over once you've helped him further: keep doing Snake's goals"),
                 St("Write a silver-star book", "task:astrologer_sbook", Desk, "Desk", "A better cover and chapter raise the quality. Save before binding.", how: "item:book:book_hard:2 x1"),
                 St("Write a gold-star book and give it to him", "task:astrologer_gbook | ach:astro_book", Desk, "Desk", "Gold-star hard cover + chapter. Save before binding: quality is a roll.", how: "item:book:book_hard:3 x1")),
 
@@ -216,11 +235,19 @@ namespace GKQuestHelper
                 St("Keep going with the Astrologer: @live:npc_astrologer", "ach:hidden_act_astro", "npc:npc_astrologer", avail: "task:astrologer_find_help")),
 
             // ---------------- Ms Charm and Vagner ----------------
+            // Her order, from her dialogue: earn her trust -> Fake Coins to Snake -> ask Snake about her Necklace -> tell her what he said
+            // -> she asks for perfume (actress_money_back). The Necklace itself only turns up at the end of the Astrologer's story.
             G("perfume", "Perfume", "Ms Charm", Base, A("parfume"), "taskseen:actress_faith | taskseen:actress_parfume | ach:parfume", "Ms Charm gives you her first task", null,
                 St("Show Ms Charm you're worth talking to", "task:actress_faith | ach:parfume", "npc:npc_actress", "Dead Horse tavern"),
-                St("Give Snake the Fake Coins and come back", "task:actress_money | ach:parfume", "npc:npc_cultist"),
-                St("Bring back the Necklace from Snake", "task:actress_necklace | ach:parfume", "npc:npc_cultist"),
-                St("Make a vial of perfume", "item:parfum_1>=1 | task:actress_parfume | ach:parfume", ChurchBench, "Church workbench", "Frogs: Clotho sells up to 10; catch more at the swamp fishing spot with Moth bait.",
+                St("Give Snake the Fake Coins, then go back to Ms Charm", "task:actress_money | ach:parfume", "npc:npc_cultist", "Church Cellar",
+                    "Snake is at the gate in the Church Cellar every Day of Envy."),
+                St("Ask Snake about her Necklace until he says where it is", "phrase:@actress_money_back | taskseen:actress_parfume | ach:parfume", "npc:npc_cultist", "Church Cellar",
+                    "'About that necklace...', then 'I'm still wondering about that Necklace...'. He says the Lord Commander of the Mountain Fort bought it.",
+                    avail: "phrase:@snake_nacklase_0 | phrase:@snake_nacklase_again | phrase:@actress_money_back"),
+                St("Tell Ms Charm what you found out", "taskseen:actress_parfume | ach:parfume", "npc:npc_actress", "Dead Horse tavern",
+                    "Use 'I found out about your Necklace...'. She then asks you for a vial of perfume.", avail: "phrase:@actress_money_back | taskseen:actress_parfume"),
+                St("Get a vial of perfume: make it at the Church workbench, or ask Miss Chain for her old one", "item:parfum_1>=1 | task:actress_parfume | ach:parfume", ChurchBench, "Church workbench",
+                    "Miss Chain (tavern) gives you her vial if you take food to her sister in the swamp and catch a dozen frogs. Frogs: Clotho sells up to 10; catch more at the swamp fishing spot with Moth bait.",
                     how: "item:parfum_1 x1", avail: "taskseen:actress_parfume"),
                 St("Give it to Ms Charm", "ach:parfume", "npc:npc_actress", "Dead Horse tavern", avail: "taskseen:actress_parfume")),
 
@@ -229,7 +256,7 @@ namespace GKQuestHelper
                 St("Trade Vagner a bottle of wine for a story", "task:actor_wine_story | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:bottle_red_vine x1"),
                 St("Bring Vagner 10 Paper and 1 Ink", "task:actor_paper_ink | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:paper_clean x10; item:ink:ink_jar x1"),
                 St("Bring Vagner an infusion of fly agaric", "task:actor_song | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern"),
-                St("Meet Vagner at night on the sea cliffs near the Mountain Fort", "task:actor_meeting | ach:ideal_song", null, "Sea cliffs, at night"),
+                St("Meet Vagner at night on the sea cliffs near the Mountain Fort", "task:actor_meeting | ach:ideal_song", "zone:cliff", "Sea cliffs, at night", night: true),
                 St("Bring the song back to Ms Charm", "task:actress_song | ach:ideal_song", "npc:npc_actress", "Dead Horse tavern")),
 
             G("pumpkin", "Golden pumpkin", "Farming", Base, A("gold_pumpkin"), "met:npc_farmer", "after you meet the Farmer", null,
@@ -277,7 +304,7 @@ namespace GKQuestHelper
                 St("Find the vampire: question Miss Chain, the Farmer's son and Rosa", "task:s_ev_6_chain_vampire & task:s_ev_6_fs_vampire & task:s_ev_6_rose_vampire | ach:dlc_refugees_s5", "npc:npc_mrs chain", "Village", avail: "taskseen:s_ev_5_find_the_vampire"),
                 St("Settle things at the Dead Horse tavern (ask Horadric to apologise, ask the Astrologer)", "ach:dlc_refugees_s5", "npc:npc_tavern owner", "Dead Horse tavern"),
                 St("Ask Teodoro and Alaric about the vampire", "task:s_ev_8_teodoro & task:s_ev_8_alarich | ach:dlc_refugees_s10", "refugee_camp_tent_1", "Refugee camp", avail: "taskseen:s_ev_8_teodoro"),
-                St("Stay near Alaric's tent at night", "ach:dlc_refugees_s10", "refugee_camp_tent_2", "Refugee camp, at night"),
+                St("Stay near Alaric's tent at night", "ach:dlc_refugees_s10", "refugee_camp_tent_2", "Refugee camp, at night", night: true),
                 St("Hear Alaric out", "ach:dlc_refugees_s12", "refugee_camp_tent_2", "Refugee camp")),
 
             G("gc_blood", "Beatrice and the blood", "The vampire", GC, A("dlc_refugees_s15_1", "dlc_refugees_s15_2", "dlc_refugees_s15_3"), "ach:dlc_refugees_s12", "after Alaric asks for help", null,
@@ -297,7 +324,7 @@ namespace GKQuestHelper
             G("gc_golems", "Exterminate!", "The vampire", GC, A("dlc_refugees_s28"), "taskseen:s_ev_26_1_survey | ach:dlc_refugees_s28", "after the first golem ambush with Teodoro",
                 "Missable: the golems vanish once the story moves past the Viewing tower. Kill all three before building it.",
                 St("Kill the golem north-west of the graveyard (south of the quarry)", "manual | ach:dlc_refugees_s28", "steep_stone", "South of the quarry"),
-                St("Kill the golem north-east of the graveyard (south of the burned house)", "manual | ach:dlc_refugees_s28", null, "South of the burned house"),
+                St("Kill the golem north-east of the graveyard (south of the burned house)", "manual | ach:dlc_refugees_s28", "zone:burned_house", "South of the burned house"),
                 St("Kill the golem north-east of the Village (south of the camp)", "ach:dlc_refugees_s28", "npc:npc_gypsy", "South of the gypsy camp")),
 
             G("gc_camp2", "Developed camp", "The refugee camp", GC, A("dlc_refugees_city_2_fin"), "ach:dlc_refugees_city_1_fin", "after the first camp stage", null,
@@ -313,11 +340,11 @@ namespace GKQuestHelper
                 St("Tanner: tanning workbench, animal farm, a cow (1 from Rosa) and hens (50 at the egg basket)", "ach:dlc_refugees_tanner", "npc:npc_refugee_tanner", "Refugee camp")),
 
             G("gc_revolution", "The revolution", "The revolution", GC, A("dlc_refugees_d1", "dlc_refugees_d3", "dlc_refugees_d6", "dlc_refugees_d10", "dlc_refugees_d16"), "taskseen:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d1", "the Donkey asks for help", null,
-                St("Make and install a contraband box", "task:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d3", null),
-                St("Send a cookbook and 5 red apples via the box", "ach:dlc_refugees_d3", null, null, null, how: "item:book_of_receipts x1"),
-                St("Send anti-money aphorisms and 5 faith", "ach:dlc_refugees_d6", null, null, null, how: "item:aphorisms x1"),
+                St("Make and install a contraband box", "task:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d3", "contraband_box", "Outside the morgue"),
+                St("Send a cookbook and 5 red apples via the box", "ach:dlc_refugees_d3", "contraband_box", null, null, how: "item:book_of_receipts x1"),
+                St("Send anti-money aphorisms and 5 faith", "ach:dlc_refugees_d6", "contraband_box", null, null, how: "item:aphorisms x1"),
                 St("Battle horseshoes and iron unicorn horns (Krezvold assembles them) and a magic pumpkin (Clotho, 50 silver)", "ach:dlc_refugees_d10", "npc:npc_blacksmith"),
-                St("2 white and 2 black paint, 5 Jelly of Incredible Power, then a donkey banner", "ach:dlc_refugees_d16")),
+                St("2 white and 2 black paint, 5 Jelly of Incredible Power, then a donkey banner", "ach:dlc_refugees_d16", "contraband_box")),
 
             G("gc_camp3", "Strengthened camp", "The refugee camp", GC, A("dlc_refugees_city_3_fin"), "ach:dlc_refugees_city_2_fin", "after the second camp stage",
                 "Before you build the Viewing tower: kill the three golems (Exterminate!) and back up your save, because the ending choice follows.",
@@ -328,8 +355,8 @@ namespace GKQuestHelper
             G("gc_ending", "Lesser evil, and saving the refugees", "The vampire", GC, A("dlc_refugees_s40", "dlc_refugees_s46_or_s53"), "ach:dlc_refugees_s37 & ach:dlc_refugees_city_3_fin", "later in the vampire story",
                 "The ending choice. The 'Sad Ending' (agree, then betray Beatrice) does NOT give Refugees are safe. This route refuses her. Back up your save first.",
                 St("When Lady Beatrice makes her offer, refuse it", "ach:dlc_refugees_s40", "house_1"),
-                St("Tell Koukol about Beatrice's plan and pick his LAST dialogue option", "task:dlc_refugees_s_ev_61_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night", avail: "ach:dlc_refugees_s40"),
-                St("Meet Koukol the next night and pay him 3 gold", "task:dlc_refugees_s_ev_68_pay_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night"),
+                St("Tell Koukol about Beatrice's plan and pick his LAST dialogue option", "task:dlc_refugees_s_ev_61_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night", avail: "ach:dlc_refugees_s40", night: true),
+                St("Meet Koukol the next night and pay him 3 gold", "task:dlc_refugees_s_ev_68_pay_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night", night: true),
                 St("Tell Teodoro the camp is safe", "ach:dlc_refugees_s46_or_s53", "refugee_camp_tent_1", "Refugee camp")),
 
             G("gc_paradise", "Paradise", "The refugee camp", GC, A("dlc_refugees_paradise"), "ach:dlc_refugees_city_3_fin", "after the camp is fortified", null,

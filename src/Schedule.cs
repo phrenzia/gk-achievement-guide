@@ -21,11 +21,12 @@ namespace GKQuestHelper
         }
 
         // From the game's dialogue (see lang dump): bishop_1_8, inquisitor_2_9a_7 + task_inquisitor_talk,
-        // horadric_2_1d_8, horadric_2_1h_12, actor_2_1c_3, actress_2b_1a_6_1.
+        // horadric_2_1d_8, horadric_2_1h_12, actor_2_1c_3, actress_2b_1a_6_1 (Snake: "every (d3) he still tries to open that gate").
         static readonly Dictionary<string, Visit> Known = new Dictionary<string, Visit>
         {
             { "npc_astrologer", new Visit { Sin = 1, ZoneId = "sealight", Note = "at the Lighthouse" } },
             { "npc_inquisitor", new Visit { Sin = 2, ZoneId = "hill", Note = "on Witch Hill" } },
+            { "npc_cultist",    new Visit { Sin = 3, ZoneId = "cellar", Note = "at the dungeon gate in the Church Cellar" } },
             { "npc_merchant",   new Visit { Sin = 4, ZoneId = "vilage", Note = "trades in the Village; his barn is just south of the tavern" } },
             { "npc_actress",    new Visit { Sin = 5, ZoneId = "tavern", Note = "at the tavern" } },
             { "npc_bishop",     new Visit { Sin = 6, ZoneId = "church", Note = "at the Church" } },
