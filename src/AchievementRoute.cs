@@ -51,11 +51,12 @@ namespace GKQuestHelper
             G("bss_room", "Euric's room", "Euric", BSS, A("dlc_souls_s_s_1", "dlc_souls_s_s_4_3", "dlc_souls_s_s_6a", "dlc_souls_s_s_6b_2"), "ach:dlc_souls_s_s_1", "when the Donkey delivers two bodies at once", null,
                 St("Clean Gerry with a mug of beer and some river sand to get the old key", "task:dlc_souls_s2 | ach:dlc_souls_s_s_4_3", Gerry, "Morgue", how: "item:cup_beer x1; item:sand_river x1"),
                 St("Open the hidden room in the morgue with the key", "ach:dlc_souls_s_s_4_3", SoulsRoom, "Morgue, hidden room"),
-                St("Repair the three strange machines in the souls room: soul extractor, soul healer and soul portal", "task:dlc_souls_s4", "soul_extractor_broken", "Souls room"),
+                St("Repair the three strange machines in the souls room: soul extractor, soul healer and soul portal", "task:dlc_souls_s4", "soul_extractor_broken|soul_healer_broken|soul_portal_broken", "Souls room",
+                    how: "[obj:soul_extractor_broken] craft:fix_soul_extractor_broken; [obj:soul_healer_broken] craft:fix_soul_healer_broken; [obj:soul_portal_broken] craft:fix_soul_portal_broken"),
                 St("Bring Smiler a Berry pie so he'll talk", "task:dlc_souls_s4_4 | task:dlc_souls_s4_3", "npc:npc_smiler", "Souls room", how: "item:dessert:pie_1 x1"),
                 St("Bring Euric a bottle of oil", "task:dlc_souls_s6", "npc:npc_euric", "Souls room"),
                 St("Repair everything in Euric's room: woodbox, table, side rack, old carpet and old bed", "ach:dlc_souls_s_s_6a", "eurics_room_table_broken", "Euric's room",
-                    how: "item:flitch x11; item:wooden_plank x4; item:stick x4; item:wood_balk_1 x1; item:nails x18; item:skin x3"),
+                    how: "[obj:eurics_room_woodbox_abandoned] craft:fix_eurics_room_woodbox_abandoned; [obj:eurics_room_table_broken] craft:fix_eurics_room_table_broken; [obj:eurics_room_side_rack_destroyed] craft:fix_eurics_room_side_rack_destroyed; [obj:eurics_room_carpet_destroyed] craft:fix_eurics_room_carpet_destroyed; [obj:eurics_room_old_bed] craft:fix_eurics_room_old_bed"),
                 St("Take the stained glass window to the church with Euric", "ach:dlc_souls_s_s_6b_2", ChurchDoor, "Church")),
 
             // ---------------- Game of Crone: the camp ----------------
@@ -120,9 +121,12 @@ namespace GKQuestHelper
 
             // ---------------- the Bishop ----------------
             G("church1", "His house", "The Bishop", Base, A("church_up_1"), "met:npc_bishop", "after you meet the Bishop", "You can't preach in the upgraded church without Rightful Citizen papers.",
-                St("Raise graveyard quality to 5 white skulls", "task:bishop_5_qual | task:bishop_5_qual_tut | ach:church_up_1", GraveDesk, "Graveyard", avail: "true"),
-                St("Raise graveyard quality to 30 white skulls", "task:bishop_30_qual | ach:church_up_1", GraveDesk, "Graveyard", "Stone or marble headstones and fences on every grave; fix worn ones."),
-                St("Raise church quality to 20 crosses", "task:bishop_20_qual | ach:church_up_1", ChurchDesk, "Church", "Benches, candelabras and a praying stand from the church build desk.", how: "build:church_bench; build:candelabrum_1"),
+                St("Raise graveyard quality to 5 white skulls", "zoneq:graveyard>=5 | task:bishop_5_qual | task:bishop_5_qual_tut | ach:church_up_1", GraveDesk, "Graveyard", avail: "true"),
+                St("Tell the Bishop the graveyard is ready", "task:bishop_5_qual | task:bishop_5_qual_tut | ach:church_up_1", "npc:npc_bishop", "Church"),
+                St("Raise graveyard quality to 30 white skulls", "zoneq:graveyard>=30 | task:bishop_30_qual | ach:church_up_1", GraveDesk, "Graveyard", "Stone or marble headstones and fences on every grave; fix worn ones.", avail: "taskseen:bishop_30_qual"),
+                St("Tell the Bishop the graveyard is ready", "task:bishop_30_qual | ach:church_up_1", "npc:npc_bishop", "Church"),
+                St("Raise church quality to 20 crosses", "zoneq:church>=20 | task:bishop_20_qual | ach:church_up_1", ChurchDesk, "Church", "Benches, candelabras and a praying stand from the church build desk.", how: "build:church_bench; build:candelabrum_1", avail: "taskseen:bishop_20_qual"),
+                St("Tell the Bishop the church is ready", "task:bishop_20_qual | ach:church_up_1", "npc:npc_bishop", "Church"),
                 St("Get the Building permission from the Royal Services box", "item:building_permission>=1 | task:bishop_building_permission | ach:church_up_1", RoyalBox, "Royal Services box", avail: "taskseen:bishop_building_permission"),
                 St("Give the Building permission to the Bishop", "ach:church_up_1", "npc:npc_bishop", "Church", avail: "taskseen:bishop_building_permission")),
 
@@ -145,8 +149,9 @@ namespace GKQuestHelper
             // ---------------- the Inquisitor ----------------
             G("witchhill", "Night watch", "The Inquisitor", Base, A("witch_hill"), "taskseen:inquisitor_talk", "the Inquisitor asks to meet you", null,
                 St("Meet the Inquisitor on Witch Hill", "task:inquisitor_talk", "npc:npc_inquisitor", "Witch Hill"),
-                St("Make 10 silver-star wines for the guards", "task:inquisitor_wine | ach:witch_hill", "vineyard_builddesk", "Vineyard, west of Witch Hill", "Grapes grown with Quality fertilizer make better wine.",
-                    how: "item:bottle_red_vine:2 x10"),
+                St("Make 10 silver-star wines for the guards", "item:bottle_red_vine:2>=10 | task:inquisitor_wine | ach:witch_hill", "vineyard_builddesk", "Vineyard, west of Witch Hill", "Grapes grown with Quality fertilizer make better wine.",
+                    how: "item:bottle_red_vine:2 x10", avail: "taskseen:inquisitor_wine"),
+                St("Give the wine to the Inquisitor", "task:inquisitor_wine | ach:witch_hill", "npc:npc_inquisitor", "Witch Hill"),
                 St("Get rid of the guards at Witch Hill", "task:inquisitor_guards | ach:witch_hill", WitchHill, "Witch Hill")),
 
             G("winemaker", "Winemaker", "Food", Base, A("craft_gold_wine"), "tech:Winemaking", "research Winemaking", null,
@@ -199,8 +204,9 @@ namespace GKQuestHelper
             G("shrine", "Simple but stylish", "Snake", Base, A("decore_dtemple"), "taskseen:snake_help | taskseen:snake_stars | ach:decore_dtemple", "after you bring Snake the Necronomicon", null,
                 St("Ask Snake how you can help with the ritual", "taskseen:snake_stars | ach:decore_dtemple", "npc:npc_cultist", "Church Cellar",
                     "He wants the dark temple as scary as his orphanage, no crosses, and two fountains of blood.", avail: "phrase:@snake_help | taskseen:snake_help"),
-                St("Decorate the sacrifice zone at the Dark Design Desk (fills both fountains too)", "ach:decore_dtemple", DarkDesk, "Dark shrine", null,
-                    how: "item:skull x24; item:wood_balk_1 x8; item:pumpkin_crop x4; item:stone_plate_2 x10; item:polishing_paste x10; item:repair_stn x2; item:blood x20")),
+                St("Decorate the Dark Church until its score is 20", "zoneq:sacrifice>=20 | ach:decore_dtemple", DarkDesk, "Dark Church", "These pieces can't be removed once they're built.",
+                    how: "shrine:20", avail: "taskseen:snake_stars"),
+                St("Show Snake: tell him 'This place is scary.'", "ach:decore_dtemple", "npc:npc_cultist", "Church Cellar", avail: "taskseen:snake_stars")),
 
             G("father", "A father and a son", "Snake", Base, A("hidden_imyourfather"), "taskseen:snake_sword | ach:hidden_imyourfather", "after the dark temple is ready", null,
                 St("Get a Damask Sword (Koukol at the Mountain Fort, at night, 150 silver) and show it to Snake", "task:snake_sword | ach:hidden_imyourfather", "npc:npc_hunchback", "Koukol, Mountain Fort at night", night: true),
@@ -223,8 +229,10 @@ namespace GKQuestHelper
                     "He won't take money: he wants help with his own plans first ('quid pro quo').", avail: "phrase:@snake_instrument | phrase:@snake_instrument_ready"),
                 St("Get the tools from Snake and give them to the Astrologer", "task:astrologer_tools", "npc:npc_cultist", "Church Cellar", avail: "phrase:@snake_instrument_ready",
                     wait: "Snake hands them over once you've helped him further: keep doing Snake's goals"),
-                St("Write a silver-star book", "task:astrologer_sbook", Desk, "Desk", "A better cover and chapter raise the quality. Save before binding.", how: "item:book:book_hard:2 x1"),
-                St("Write a gold-star book and give it to him", "task:astrologer_gbook | ach:astro_book", Desk, "Desk", "Gold-star hard cover + chapter. Save before binding: quality is a roll.", how: "item:book:book_hard:3 x1")),
+                St("Write a silver-star book", "item:book:book_hard:2>=1 | task:astrologer_sbook", Desk, "Desk", "A better cover and chapter raise the quality. Save before binding.", how: "item:book:book_hard:2 x1", avail: "taskseen:astrologer_sbook"),
+                St("Give the silver-star book to the Astrologer", "task:astrologer_sbook | ach:astro_book", "npc:npc_astrologer", "Lighthouse"),
+                St("Write a gold-star book", "item:book:book_hard:3>=1 | task:astrologer_gbook | ach:astro_book", Desk, "Desk", "Gold-star hard cover + chapter. Save before binding: quality is a roll.", how: "item:book:book_hard:3 x1", avail: "taskseen:astrologer_gbook"),
+                St("Give the gold-star book to the Astrologer", "task:astrologer_gbook | ach:astro_book", "npc:npc_astrologer", "Lighthouse")),
 
             G("family", "Prodigal father", "The Astrologer", Base, A("hidden_act_astro"), "taskseen:astrologer_baron | ach:hidden_act_astro", "later in the Astrologer's story", null,
                 St("Ask the Gypsy Baron what he knows about Esmeralda and her child", "task:astrologer_baron", "npc:npc_gypsy", "Gypsy camp"),
@@ -341,8 +349,9 @@ namespace GKQuestHelper
 
             G("gc_revolution", "The revolution", "The revolution", GC, A("dlc_refugees_d1", "dlc_refugees_d3", "dlc_refugees_d6", "dlc_refugees_d10", "dlc_refugees_d16"), "taskseen:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d1", "the Donkey asks for help", null,
                 St("Make and install a contraband box", "task:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d3", "contraband_box", "Outside the morgue"),
-                St("Send a cookbook and 5 red apples via the box", "ach:dlc_refugees_d3", "contraband_box", null, null, how: "item:book_of_receipts x1"),
-                St("Send anti-money aphorisms and 5 faith", "ach:dlc_refugees_d6", "contraband_box", null, null, how: "item:aphorisms x1"),
+                St("Send a cookbook and 5 red apples via the box", "ach:dlc_refugees_d3", "contraband_box", null, null,
+                    how: "[!task:dlc_refugees_s_ev_d1_cookbook] item:book_of_receipts x1; [!task:dlc_refugees_s_ev_d1_5_apples] item:fruit:apple_red_crop x5"),
+                St("Send anti-money aphorisms and 5 faith", "ach:dlc_refugees_d6", "contraband_box", null, null, how: "[!task:dlc_refugees_s_ev_d3_aphorisms] item:aphorisms x1"),
                 St("Battle horseshoes and iron unicorn horns (Krezvold assembles them) and a magic pumpkin (Clotho, 50 silver)", "ach:dlc_refugees_d10", "npc:npc_blacksmith"),
                 St("2 white and 2 black paint, 5 Jelly of Incredible Power, then a donkey banner", "ach:dlc_refugees_d16", "contraband_box")),
 
@@ -365,14 +374,14 @@ namespace GKQuestHelper
             // ---------------- Better Save Soul: the therapy ----------------
             G("bss_therapy1", "First therapy session", "Euric", BSS, A("dlc_souls_s_s_15", "dlc_souls_s_s_16_1"), "ach:dlc_souls_s_s_6b_2", "after Euric's room", null,
                 St("Get a Sin shard by cleansing a soul at the Soul healer", "item:sin_shard>=1 | ach:dlc_souls_s_s_15", SoulsRoom, "Souls room"),
-                St("Build the Human soul healing upgrade and the Healing from pride extension (tech tree)", "manual | ach:dlc_souls_s_s_15", SoulsRoom, "Souls room", "Upgrade: 4 planks, 4 nails, 2 complex iron parts. Extension: 1 conical flask, 2 simple iron parts."),
+                St("Build the Human soul healing upgrade and the Healing from pride extension (tech tree)", "onetime:souls_builddesk::soul_healing_for_human & onetime:souls_builddesk::pride_healing_extension | manual | ach:dlc_souls_s_s_15", SoulsRoom, "Souls room", how: "[!onetime:souls_builddesk::soul_healing_for_human] craft:souls_builddesk::soul_healing_for_human; [!onetime:souls_builddesk::pride_healing_extension] craft:souls_builddesk::pride_healing_extension"),
                 St("Write to Vagner at the Royal Services box for an ode (1 Pen and ink), then wait a day", "task:dlc_souls_s11_2 | ach:dlc_souls_s_s_15", RoyalBox, "Royal Services box", how: "item:pen:ink_pen x1", avail: "true"),
                 St("Read the ode to the Bishop with a sin shard in your bag", "ach:dlc_souls_s_s_15", "npc:npc_bishop", "Church"),
                 St("Go back to Euric", "ach:dlc_souls_s_s_16_1", "npc:npc_euric", "Souls room")),
 
             G("bss_therapy2", "Second therapy session", "Euric", BSS, A("dlc_souls_s_s_22", "dlc_souls_s_s_24", "dlc_souls_s_s_25"), "ach:dlc_souls_s_s_16_1", "a day after the first session",
                 "The Merchant's curse has to be cured before he'll take the sauce.",
-                St("Build the Healing from wrath and gluttony extensions", "manual | ach:dlc_souls_s_s_22", SoulsRoom, "Souls room"),
+                St("Build the Healing from wrath and gluttony extensions", "onetime:souls_builddesk::wrath_healing_extension & onetime:souls_builddesk::gluttony_healing_extension | manual | ach:dlc_souls_s_s_22", SoulsRoom, "Souls room", how: "[!onetime:souls_builddesk::wrath_healing_extension] craft:souls_builddesk::wrath_healing_extension; [!onetime:souls_builddesk::gluttony_healing_extension] craft:souls_builddesk::gluttony_healing_extension"),
                 St("Bring Clotho 2 honey for the witch's ash", "task:dlc_souls_s21 | ach:dlc_souls_s_s_22", "npc:npc_witch", "Swamp", how: "item:honey x2", avail: "true"),
                 St("Show the Inquisitor the ash, with a sin shard in your bag", "ach:dlc_souls_s_s_22", "npc:npc_inquisitor", "Witch Hill"),
                 St("Make the Mysterious food sauce at the church workbench", "item:sauce_for_meal>=1 | task:dlc_souls_s23_1 | ach:dlc_souls_s_s_24", ChurchBench, "Church workbench", how: "item:sauce_for_meal x1", avail: "true"),
@@ -380,7 +389,7 @@ namespace GKQuestHelper
                 St("Go back to Euric", "ach:dlc_souls_s_s_25", "npc:npc_euric", "Souls room")),
 
             G("bss_therapy3", "Third therapy session", "Euric", BSS, A("dlc_souls_s_s_30", "dlc_souls_s_s_31", "dlc_souls_s_s_33", "dlc_souls_s_s_34"), "ach:dlc_souls_s_s_25", "a day after the second session", null,
-                St("Build the Healing from sloth, lust and envy extensions", "manual | ach:dlc_souls_s_s_30", SoulsRoom, "Souls room"),
+                St("Build the Healing from sloth, lust and envy extensions", "onetime:souls_builddesk::sloth_healing_extension & onetime:souls_builddesk::lust_healing_extension & onetime:souls_builddesk::envy_healing_extension | manual | ach:dlc_souls_s_s_30", SoulsRoom, "Souls room", how: "[!onetime:souls_builddesk::sloth_healing_extension] craft:souls_builddesk::sloth_healing_extension; [!onetime:souls_builddesk::lust_healing_extension] craft:souls_builddesk::lust_healing_extension; [!onetime:souls_builddesk::envy_healing_extension] craft:souls_builddesk::envy_healing_extension"),
                 St("Ask the Astrologer about his day, with a sin shard", "ach:dlc_souls_s_s_30", "npc:npc_astrologer", "Lighthouse"),
                 St("Ask Ms Charm about dance lessons, with a sin shard", "ach:dlc_souls_s_s_31", "npc:npc_actress", "Dead Horse tavern"),
                 St("Share Euric's rumor with Snake, with a sin shard", "ach:dlc_souls_s_s_33", "npc:npc_cultist", "Cellar"),
@@ -389,10 +398,10 @@ namespace GKQuestHelper
             G("bss_village", "Help the villagers", "Euric", BSS, A("dlc_souls_s_s_35", "dlc_souls_s_s_41"), "ach:dlc_souls_s_s_34", "after the third session", null,
                 St("Ask Euric how he feels, then sleep: the villagers wake you", "ach:dlc_souls_s_s_35", "npc:npc_euric", "Souls room"),
                 St("Fix the table at the Dead Horse tavern and Krezvold's toilet door", "task:dlc_souls_s37 | ach:dlc_souls_s_s_41", DeadHorse, "Village",
-                    "Table: 4 flitch, 5 nails, 2 complex iron parts. Door: 2 planks, 4 nails, 1 wood repair kit.", how: "item:flitch x4; item:nails x9; item:detail_2 x2; item:wooden_plank x2; item:repair_wdn x1"),
+                    null, how: "[obj:tavern_table_broken] craft:fix_tavern_table_broken; [obj:toilet_broken] craft:fix_toilet_broken"),
                 St("Fix Adam's potter's wheel, the egg basket and the Beekeeper's two hives", "task:dlc_souls_s38_6 | ach:dlc_souls_s_s_41", "egg_seller", "Village",
-                    "Wheel: 2 flitch, 1 stone, 3 nails. Basket: 2 sticks, 1 wood repair kit. Each hive: 2 flitch, 3 nails, 5 bees."),
-                St("Fix the Farmer's lantern and give Rosa 4 ash to wash the cow", "task:dlc_souls_s39_4 | ach:dlc_souls_s_s_41", "npc:npc_farmer", "Farm", "Lantern: 2 stone, 2 simple iron parts, 1 glass.", how: "item:ash x4"),
+                    null, how: "[obj:mf_potter_wheel_1_decor_broken] craft:fix_mf_potter_wheel_1_decor_broken; [obj:egg_seller_broken] craft:fix_egg_seller_broken; [obj:beehouse_decor_broken] craft:fix_beehouse_decor_broken"),
+                St("Fix the Farmer's lantern and give Rosa 4 ash to wash the cow", "task:dlc_souls_s39_4 | ach:dlc_souls_s_s_41", "npc:npc_farmer", "Farm", null, how: "[obj:lantern_broken] craft:fix_lantern_broken; item:ash x4"),
                 St("Clean up outside the Dead Horse, fix the clothesline and clear the garbage at the Town's southern border", "ach:dlc_souls_s_s_41", DeadHorse, "Village", "Clothesline: 2 sticks, 2 hemp rope.", avail: "task:dlc_souls_s39_4")),
 
             G("bss_smiler", "Return to the beginning", "Euric", BSS, A("dlc_souls_s_s_46"), "ach:dlc_souls_s_s_41", "after the village repairs",

@@ -88,7 +88,7 @@ namespace GKQuestHelper
         /// Terms joined by '&amp;' (and) and '|' (or, lower precedence); '!' negates a term.
         /// ach:ID  task:NPC/TASK (complete)  taskon:TASK (open)  taskseen:TASK (open or complete)  tech:ID  craft:ID
         /// zone:ID  phrase:ID  quest:ID  queston:ID  met:NPC  obj:OBJ_ID (exists in the world)  item:ID>=N  day>=N
-        /// onetime:ID  manual (ticked by you)  true / false
+        /// zoneq:ZONE>=N (the zone's score)  onetime:ID  manual (ticked by you)  true / false
         /// </summary>
         public bool Eval(string cond, string manualKey = null)
         {
@@ -148,11 +148,16 @@ namespace GKQuestHelper
                         if (!_objCache.TryGetValue(v, out var has))
                             _objCache[v] = has = (WorldMap.GetWorldGameObjectsByObjId(v)?.Any(o => o != null && !o.is_removed) ?? false);
                         return has;
+                    case "zoneq":
+                        {
+                            var p = v.Split(new[] { ">=" }, StringSplitOptions.None);
+                            return Shrine.Score(p[0]) >= float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) - 0.01f;
+                        }
                     case "item":
                         {
                             var p = v.Split(new[] { ">=" }, StringSplitOptions.None);
                             int want = p.Length > 1 ? int.Parse(p[1]) : 1;
-                            return MainGame.me.player.data.GetTotalCount(p[0], true) >= want;
+                            return Math.Max(MainGame.me.player.data.GetTotalCount(p[0], true), Howto.Count(p[0])) >= want;
                         }
                 }
                 if (t.StartsWith("day>=")) return Day >= int.Parse(t.Substring(5));
@@ -165,7 +170,10 @@ namespace GKQuestHelper
     /// <summary>Turns the goal list into what the panels show: the active goal and its current step, the rest, and the locked ones.</summary>
     public static class Walkthrough
     {
-        public static string ManualKey(Goal g, int i) => "step:" + g.Id + ":" + i;
+        /// <summary>Goals whose steps were renumbered: ticks saved under the old numbers no longer fit them.</summary>
+        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book" };
+
+        public static string ManualKey(Goal g, int i) => (Renumbered.Contains(g.Id) ? "step2:" : "step:") + g.Id + ":" + i;
 
         public static bool IsDone(Goal g, Ctx c)
             => g.Ach.Length > 0 ? g.Ach.All(c.AchDone.Contains) : g.Steps.Select((s, i) => c.Eval(s.Done, ManualKey(g, i))).All(x => x);
@@ -186,11 +194,11 @@ namespace GKQuestHelper
         public static bool StepDone(Goal g, int i, Ctx c)
             => Store.Data.DoneAdvice.Contains(ManualKey(g, i)) || (!string.IsNullOrEmpty(g.Steps[i].Done) && c.Eval(g.Steps[i].Done, ManualKey(g, i)));
 
-        /// <summary>The condition with item checks taken out.</summary>
+        /// <summary>The condition with item and zone score checks taken out: those say the step is ready, not that it was handed in.</summary>
         static string Strong(string cond)
         {
-            if (cond.IndexOf("item:", StringComparison.Ordinal) < 0) return cond;
-            var any = cond.Split('|').Select(a => string.Join("&", a.Split('&').Select(t => t.Trim().TrimStart('!').StartsWith("item:") ? "false" : t)));
+            if (cond.IndexOf("item:", StringComparison.Ordinal) < 0 && cond.IndexOf("zoneq:", StringComparison.Ordinal) < 0) return cond;
+            var any = cond.Split('|').Select(a => string.Join("&", a.Split('&').Select(t => t.Trim().TrimStart('!').StartsWith("item:") || t.Trim().TrimStart('!').StartsWith("zoneq:") ? "false" : t)));
             return string.Join("|", any);
         }
 
@@ -221,6 +229,7 @@ namespace GKQuestHelper
             Howto.BeginRefresh();
             _freshFor = Store.Data.ActiveGoal ?? _lastActive;
             var c = Ctx.Read();
+            if (!c.AchDone.Contains("decore_dtemple") && c.Eval("taskseen:snake_stars")) Shrine.Check();
             _live = new Dictionary<string, Step>();
             foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
             {
@@ -329,7 +338,7 @@ namespace GKQuestHelper
         }
 
         /// <summary>Research / build / gather / craft lines for a step, from the game's recipes.</summary>
-        static List<Sub> HowSubs(GStep st)
+        static List<Sub> HowSubs(GStep st, Ctx c)
         {
             var subs = new List<Sub>();
             if (string.IsNullOrEmpty(st.How)) return subs;
@@ -338,6 +347,14 @@ namespace GKQuestHelper
                 var p = part.Trim();
                 try
                 {
+                    // "[condition] line": only while the condition holds, so a repair or delivery you've done isn't asked for again
+                    if (p.StartsWith("["))
+                    {
+                        int end = p.IndexOf(']');
+                        if (!c.Eval(p.Substring(1, end - 1))) continue;
+                        p = p.Substring(end + 1).Trim();
+                    }
+                    if (p.StartsWith("shrine:")) { subs.AddRange(Shrine.Subs(int.Parse(p.Substring(7)))); continue; }
                     if (p.StartsWith("item:"))
                     {
                         var body = p.Substring(5); int n = 1;
@@ -434,7 +451,7 @@ namespace GKQuestHelper
                 // the goal you are on is worked out fresh every refresh; the rest at most every 10 seconds
                 string hk = g.Id + ":" + cur;
                 if (g.Id != _freshFor && _howCache.TryGetValue(hk, out var hc) && UnityEngine.Time.unscaledTime - hc.Key < 10f) e.Subs = hc.Value;
-                else { e.Subs = HowSubs(now); _howCache[hk] = new KeyValuePair<float, List<Sub>>(UnityEngine.Time.unscaledTime, e.Subs); }
+                else { e.Subs = HowSubs(now, c); _howCache[hk] = new KeyValuePair<float, List<Sub>>(UnityEngine.Time.unscaledTime, e.Subs); }
                 // the trail tries each open line's place in order (a bench you haven't built can't be walked to),
                 // then the step's own place; research gets its own button and doesn't switch the trail off
                 var openSubs = e.Subs.Where(x => !x.Done).ToList();
