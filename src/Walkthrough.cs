@@ -171,7 +171,7 @@ namespace GKQuestHelper
     public static class Walkthrough
     {
         /// <summary>Goals whose steps were renumbered: ticks saved under the old numbers no longer fit them.</summary>
-        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book" };
+        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book", "gc_vampire", "gc_camp2" };
 
         public static string ManualKey(Goal g, int i) => (Renumbered.Contains(g.Id) ? "step2:" : "step:") + g.Id + ":" + i;
 
@@ -186,6 +186,9 @@ namespace GKQuestHelper
             int last = -1;
             for (int i = 0; i < g.Steps.Length; i++)
                 if (Store.Data.DoneAdvice.Contains(ManualKey(g, i)) || (!string.IsNullOrEmpty(g.Steps[i].Done) && c.Eval(Strong(g.Steps[i].Done), ManualKey(g, i)))) last = i;
+            // a step that is nothing but one of this goal's own achievements can't be behind you while you haven't earned it
+            for (int i = 0; i < last; i++)
+                if ((g.Steps[i].Done ?? "").StartsWith("ach:") && g.Ach.Contains(g.Steps[i].Done.Substring(4)) && !StepDone(g, i, c)) return i;
             for (int i = last + 1; i < g.Steps.Length; i++)
                 if (!StepDone(g, i, c)) return i;
             return Math.Max(0, g.Steps.Length - 1);

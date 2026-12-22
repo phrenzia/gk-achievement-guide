@@ -27,7 +27,7 @@ A BepInEx 5 plugin that walks you through every achievement step by step, with a
 
 ## Settings
 
-`BepInEx/config/gkquesthelper.ledger.cfg` is created on first launch: panel position and scale, arrow opacity, hotkeys, and dialogue logging. The panel stays up while game windows are open; the arrow hides until you close them. The panel and arrow sit underneath the game's own speech bubbles, windows and hints (`BehindGameUi`, on by default).
+`BepInEx/config/gkquesthelper.ledger.cfg` is created on first launch: panel position and scale, arrow opacity, hotkeys, and dialogue logging. The panel stays up while game windows are open; the arrow hides until you close them. The panel and arrow sit underneath the game's own speech bubbles, windows and hints (`BehindGameUi`, on by default). Point icons over graves and decorations are hidden while they are behind the panel.
 
 Your heard events, notes and pins are saved per save slot in `BepInEx/config/GKQuestHelper/<save>.json`.
 Every NPC line is logged to `BepInEx/config/GKQuestHelper/dialogue_log.txt` (turn off with `LogDialogue`). Send that file over if a dated line wasn't caught.

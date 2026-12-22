@@ -309,8 +309,15 @@ namespace GKQuestHelper
 
             // ---------------- Game of Crone: the vampire ----------------
             G("gc_vampire", "The vampire", "The vampire", GC, A("dlc_refugees_s5", "dlc_refugees_s10", "dlc_refugees_s12"), "taskseen:s_ev_5_find_the_vampire | ach:dlc_refugees_s5", "the villagers start talking about a vampire", null,
-                St("Find the vampire: question Miss Chain, the Farmer's son and Rosa", "task:s_ev_6_chain_vampire & task:s_ev_6_fs_vampire & task:s_ev_6_rose_vampire | ach:dlc_refugees_s5", "npc:npc_mrs chain", "Village", avail: "taskseen:s_ev_5_find_the_vampire"),
-                St("Settle things at the Dead Horse tavern (ask Horadric to apologise, ask the Astrologer)", "ach:dlc_refugees_s5", "npc:npc_tavern owner", "Dead Horse tavern"),
+                // ach:dlc_refugees_s5 comes before the questioning, and the witnesses can be asked in any order:
+                // each step also needs the ones before it, so none is skipped
+                St("Question Miss Chain about the vampire", "task:s_ev_6_chain_vampire | taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_mrs chain", "Dead Horse tavern"),
+                St("Ask Horadric to apologise to her", "task:s_ev_7_1_say_sorry | taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_tavern owner", "Dead Horse tavern"),
+                St("Ask Miss Chain for an explanation", "task:s_ev_7_1_explanations | taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_mrs chain", "Dead Horse tavern"),
+                St("Question the Farmer's son about the vampire", "task:s_ev_6_fs_vampire & task:s_ev_7_1_explanations | taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_farmers son", "Village"),
+                St("Question Rosa about the vampire", "task:s_ev_6_rose_vampire & task:s_ev_6_fs_vampire & task:s_ev_7_1_explanations | taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_shepherds_wife", "Village, by the farm, in the daytime",
+                    "The story only goes on once Miss Chain, the Farmer's son and Rosa have all talked."),
+                St("Ask the Astrologer about the vampires", "taskseen:s_ev_8_teodoro | ach:dlc_refugees_s10", "npc:npc_astrologer", "Lighthouse", avail: "taskseen:s_ev_7_1_astrologer"),
                 St("Ask Teodoro and Alaric about the vampire", "task:s_ev_8_teodoro & task:s_ev_8_alarich | ach:dlc_refugees_s10", "refugee_camp_tent_1", "Refugee camp", avail: "taskseen:s_ev_8_teodoro"),
                 St("Stay near Alaric's tent at night", "ach:dlc_refugees_s10", "refugee_camp_tent_2", "Refugee camp, at night", night: true),
                 St("Hear Alaric out", "ach:dlc_refugees_s12", "refugee_camp_tent_2", "Refugee camp")),
@@ -319,7 +326,8 @@ namespace GKQuestHelper
                 St("Learn the details from Alaric and bring him a drop of blood", "task:s_ev_12_bring_blood | ach:dlc_refugees_s15_2", "refugee_camp_tent_2", "Refugee camp", how: "item:blood x1"),
                 St("Bring Alaric corpse blood", "ach:dlc_refugees_s15_2", "refugee_camp_tent_2", "Refugee camp"),
                 St("Tell Horadric the vampire is dead", "ach:dlc_refugees_s15_3", "npc:npc_tavern owner", "Dead Horse tavern"),
-                St("Wake up at home to meet Lady Beatrice", "ach:dlc_refugees_s15_1", "house_1", "Your house")),
+                St("Ask Alaric about the mission, then sleep at home: Lady Beatrice visits when you wake up", "ach:dlc_refugees_s15_1", "refugee_camp_tent_2", "Refugee camp, then your house",
+                    "Her visit is also what lets the refugee camp grow again.")),
 
             G("gc_memory", "Memories and spirits", "The vampire", GC, A("dlc_refugees_s18", "dlc_refugees_s23", "dlc_refugees_s33", "dlc_refugees_s37"), "ach:dlc_refugees_s15_1", "after you meet Lady Beatrice", null,
                 St("Ask Clotho to disenchant the jawbone", "task:s_ev_16_jaw | ach:dlc_refugees_s18", "npc:npc_witch", "Swamp"),
@@ -335,16 +343,23 @@ namespace GKQuestHelper
                 St("Kill the golem north-east of the graveyard (south of the burned house)", "manual | ach:dlc_refugees_s28", "zone:burned_house", "South of the burned house"),
                 St("Kill the golem north-east of the Village (south of the camp)", "ach:dlc_refugees_s28", "npc:npc_gypsy", "South of the gypsy camp")),
 
-            G("gc_camp2", "Developed camp", "The refugee camp", GC, A("dlc_refugees_city_2_fin"), "ach:dlc_refugees_city_1_fin", "after the first camp stage", null,
+            G("gc_camp2", "Developed camp", "The refugee camp", GC, A("dlc_refugees_city_2_fin"), "ach:dlc_refugees_s15_1 | taskseen:dlc_refugees_city_2_1_warehouse", "after Lady Beatrice visits you (the vampire story)", null,
+                St("Warn Teodoro about Lady Beatrice", "taskseen:dlc_refugees_city_2_1_warehouse", "refugee_camp_tent_1", "Refugee camp"),
                 St("Improve the warehouse", "task:dlc_refugees_city_2_1_warehouse", Camp, "Refugee camp"),
                 St("Improve the campfire", "task:dlc_refugees_city_2_1_campfire", Camp, "Refugee camp"),
-                St("Build two more tents", "task:dlc_refugees_city_2_2_tent", Camp, "Refugee camp"),
+                St("Build the first new tent", "task:dlc_refugees_city_2_1_tent", Camp, "Refugee camp", "Then pick New refugee at the camp desk: the Undertaker is the next to come."),
+                St("Build the second new tent", "task:dlc_refugees_city_2_2_tent", Camp, "Refugee camp"),
                 St("Build a workbench", "task:dlc_refugees_city_2_2_workbench", Camp, "Refugee camp"),
-                St("Reach 11 people in the camp", "ach:dlc_refugees_city_2_fin", Camp, "Refugee camp", avail: "task:dlc_refugees_city_2_2_workbench")),
+                St("Reach 11 people in the camp", "ach:dlc_refugees_city_2_fin", Camp, "Refugee camp", "New refugee at the camp desk: each one needs a free place in a tent and 2 happiness.", avail: "task:dlc_refugees_city_2_2_workbench")),
 
-            G("gc_people", "The refugees' own problems", "The refugee camp", GC, A("dlc_refugees_cook", "dlc_refugees_undertaker", "dlc_refugees_tanner"), "ach:dlc_refugees_city_1_fin", "after the first camp stage", null,
-                St("Cook: build a kitchen, improve it, then build 2 beehives", "ach:dlc_refugees_cook", "npc:npc_refugee_cook", "Refugee camp"),
-                St("Undertaker: 5 iron chisels, 10 wood wedges, a workbench, then 5 steel chisels", "ach:dlc_refugees_undertaker", "npc:npc_refugee_coffin_maker", "Refugee camp"),
+            // one goal each: the Undertaker and the Tanner only arrive once the camp has grown
+            G("gc_cook", "The Cook's problems", "The refugee camp", GC, A("dlc_refugees_cook"), "ach:dlc_refugees_city_1_fin", "after the first camp stage", null,
+                St("Cook: build a kitchen, improve it, then build 2 beehives", "ach:dlc_refugees_cook", "npc:npc_refugee_cook", "Refugee camp")),
+
+            G("gc_undertaker", "The Undertaker's problems", "The refugee camp", GC, A("dlc_refugees_undertaker"), "obj:npc_refugee_coffin_maker", "when the Undertaker joins the camp: needs the third tent, after Lady Beatrice's visit", null,
+                St("Undertaker: 5 iron chisels, 10 wood wedges, a workbench, then 5 steel chisels", "ach:dlc_refugees_undertaker", "npc:npc_refugee_coffin_maker", "Refugee camp")),
+
+            G("gc_tanner", "The Tanner's problems", "The refugee camp", GC, A("dlc_refugees_tanner"), "obj:npc_refugee_tanner", "when the Tanner joins the camp: the last refugee to come", null,
                 St("Tanner: tanning workbench, animal farm, a cow (1 from Rosa) and hens (50 at the egg basket)", "ach:dlc_refugees_tanner", "npc:npc_refugee_tanner", "Refugee camp")),
 
             G("gc_revolution", "The revolution", "The revolution", GC, A("dlc_refugees_d1", "dlc_refugees_d3", "dlc_refugees_d6", "dlc_refugees_d10", "dlc_refugees_d16"), "taskseen:dlc_refugees_s_ev_d1_box | ach:dlc_refugees_d1", "the Donkey asks for help", null,

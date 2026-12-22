@@ -221,6 +221,11 @@ namespace GKQuestHelper
                 {
                     GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1));
                     _overlay.Draw(Snap, this);
+                    if (recording)
+                    {
+                        var r = _overlay.LastRect;
+                        PlaceScores.PanelAt(new Rect(r.x * ui, r.y * ui, r.width * ui, r.height * ui));
+                    }
                     DrawToast();
                 }
             }
