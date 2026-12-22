@@ -288,7 +288,7 @@ namespace GKQuestHelper
             return y + h;
         }
 
-        public static bool CanTrack(Entry e) => e != null && !e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId));
+        public static bool CanTrack(Entry e) => e != null && !e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId) || e.Targets.Count > 0);
 
         const float FeetW = 27, FeetH = 27, FeetCol = 34;
 

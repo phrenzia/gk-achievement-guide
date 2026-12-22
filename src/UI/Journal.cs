@@ -222,7 +222,7 @@ namespace GKQuestHelper
                 { Store.Data.ActiveGoal = e.Id.Substring(2); Store.MarkDirty(); p.SetGuide(Plugin.ActiveGuideId); p.RefreshSoon(); }
                 by += 40;
             }
-            else if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId)))
+            else if (!e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId) || e.Targets.Count > 0))
             {
                 if (Ledger.Button(new Rect(bx, by, 176, 34), guided ? "Stop trail" : "Guide me (trail)", guided ? Ledger.Gold : Ledger.Green, Ledger.Text, 13))
                     p.SetGuide(guided ? null : e.Id);

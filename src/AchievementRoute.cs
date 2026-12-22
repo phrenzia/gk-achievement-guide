@@ -20,6 +20,21 @@ namespace GKQuestHelper
         static Goal G(string id, string title, string chain, string dlc, string[] ach, string unlock, string hint, string warn, params GStep[] steps)
             => new Goal { Id = id, Title = title, Chain = chain, Dlc = dlc, Ach = ach ?? new string[0], Unlock = unlock, UnlockHint = hint, Warn = warn, Steps = steps };
 
+        /// <summary>One of Gerry's artifacts: how to get it, then handing it in once he has had the one before.</summary>
+        static Goal Art(int n, string key, string prevKey, string name, string prevName, string ach, string unlock, string handTask, params GStep[] steps)
+        {
+            string given = "craft:insert_tr_" + key;
+            foreach (var s in steps) s.Done += " | " + given;
+            var hand = St("Give Gerry " + name + " in your tavern's cellar", (handTask != null ? "task:" + handTask + " | " : "") + given, "tavern_skull", "Your tavern cellar, by the time machine",
+                "The time machine shows a scene, then you get it back for the Cabinet with artifacts.", avail: "craft:insert_tr_" + prevKey,
+                wait: "Keep it safe: Gerry takes the artifacts in a fixed order and wants " + prevName + " first");
+            var all = new List<GStep>(steps) { hand };
+            var g = G("ss_art_" + key, "Artifact " + n + " of 17: " + char.ToUpper(name.Replace("the ", "")[0]) + name.Replace("the ", "").Substring(1), "Gerry's artifacts", SS,
+                ach == null ? null : A(ach), unlock, "after Gerry has had " + prevName, null, all.ToArray());
+            g.Purpose = "One of the 17 artifacts for Gerry's time machine. The full set earns the rest of its scene achievements.";
+            return g;
+        }
+
         static string[] A(params string[] x) => x;
 
         // places (object ids from the world)
@@ -285,19 +300,126 @@ namespace GKQuestHelper
 
             // ---------------- Stranger Sins: the tavern ----------------
             G("ss_events", "First events", "Your own tavern", SS, A("dlc_stories_first_alcoparty", "dlc_stories_first_stand_up", "dlc_stories_first_sharmel_song", "dlc_stories_first_rat_race"), "ach:dlc_stories_barman", "after your bartender is set up", null,
-                St("Throw an alco-party in your tavern", "ach:dlc_stories_first_alcoparty", MyTavern),
-                St("Get a drum set and put on a Comedy Show", "ach:dlc_stories_first_stand_up", MyTavern),
-                St("Persuade Ms Charm to sing, then hold a concert", "ach:dlc_stories_first_sharmel_song", "npc:npc_actress"),
-                St("Borrow a rat (Lighthouse keeper, Gypsy Baron or Koukol) and organise a rat race", "ach:dlc_stories_first_rat_race", MyTavern)),
+                St("Throw a Graveyard Fest (alco-party) in your tavern", "ach:dlc_stories_first_alcoparty", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_alcofest"),
+                St("Put on a Comedy Show", "ach:dlc_stories_first_stand_up", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_stand_up",
+                    avail: "craft:players_tavern_builddesk::tavern_stand_up", wait: "Opens when the Lighthouse keeper agrees to perform (artifact 5, the lock pick)"),
+                St("Hold a concert with Ms Charm", "ach:dlc_stories_first_sharmel_song", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_sharmel_song",
+                    avail: "craft:players_tavern_builddesk::tavern_sharmel_song", wait: "Opens when Ms Charm agrees to sing (artifact 7, the dagger)"),
+                St("Organise a rat race", "ach:dlc_stories_first_rat_race", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_rat_race",
+                    avail: "craft:players_tavern_builddesk::tavern_rat_race", wait: "Opens when Snake asks for one (artifact 10, the amulet)")),
 
             G("ss_quality", "Tavern quality 20 / 40 / 80", "Your own tavern", SS, A("dlc_stories_tavern_q_20", "dlc_stories_tavern_q_40", "dlc_stories_tavern_q_80"), "ach:dlc_stories_build_tavern", "after the tavern is built", null,
                 St("Improve tables, chairs and decorations to reach quality 20", "ach:dlc_stories_tavern_q_20", MyTavern),
                 St("Upgrade the tavern and reach quality 40", "ach:dlc_stories_tavern_q_40", MyTavern, null, "Koukol's and Adam's tasks ask for this too."),
                 St("Build a rat-race table and a Cabinet with artifacts (put every artifact in it) to reach 80", "ach:dlc_stories_tavern_q_80", MyTavern, null, "Rat-race table: 4 Tavern table II and 3 barrels.")),
 
-            G("ss_artifacts", "Gerry's artifacts", "Your own tavern", SS, A("dlc_stories_cut_scene_6", "dlc_stories_cut_scene_9", "dlc_stories_cut_scene_10", "dlc_stories_cut_scene_14", "dlc_stories_cut_scene_18"), "ach:dlc_stories_cut_scene_1", "after the first time-machine trip", null,
-                St("Find Gerry's next artifact: @live:crafting_skull_3", "ach:dlc_stories_cut_scene_18", Gerry, "Morgue",
-                    "Each artifact you bring Gerry opens another scene in the time machine. These can't be missed; just keep going.")),
+            // ---------------- Stranger Sins: Gerry's artifacts, one goal each ----------------
+            // They can be collected side by side, but Gerry (in the TAVERN cellar, not the morgue) takes them in this order only.
+            // Every scene ends by unlocking that artifact for the cabinet (craft insert_tr_*): that is "handed in".
+            Art(2, "flask", "red_eye", "the Ancient wine flask", "the statuette", null, "taskseen:dlc_stories_wine_flask", "dlc_stories_wine_fl_to_gerry",
+                St("Get the ancient wine flask from the Farmer's son", "task:dlc_stories_wine_flask", "npc:npc_farmers son", "By the farm",
+                    "Adam and the Miller are suspects too, but he's the one who has it. If the Farmer wants 5 silver for it, pay him."),
+                St("Pay the Farmer his 5 silver, if he asked for it", "task:dlc_stories_wine_fl_5slv | taskseen:dlc_stories_wine_fl_to_gerry", "npc:npc_farmer", "Farm", avail: "true")),
+
+            Art(3, "door_hinge", "flask", "the Ancient door hinge", "the wine flask", null, "taskseen:dlc_stories_hinge", null,
+                St("Dig up the ancient door hinge", "task:dlc_stories_hinge", "gd:gd_pile_on_ground_with_hinge", "A pile of soil between the Village and Dig's home", "Dig the pile with your shovel.")),
+
+            Art(4, "helmet", "door_hinge", "the Legionary helm", "the door hinge", null, "taskseen:dlc_stories_legionary_helm", null,
+                St("Ask the Farmer to let you visit his house", "taskseen:dlc_stories_carrot_to_clotho", "npc:npc_farmer", "Farm", "The helm is in a chest inside.", avail: "true"),
+                St("Bring Clotho a carrot and ask her to enlarge it", "taskseen:dlc_stories_suggest_cory", "npc:npc_witch", "Clotho, swamp", avail: "true"),
+                St("Suggest a date with Clotho to Cory", "task:dlc_stories_suggest_cory", "npc:npc_engineer", "Cory"),
+                St("Ask Tress for advice about Cory", "task:dlc_stories_tress_advice", "npc:npc_carpenter", "Tress, carpenter in the Village", "Bring 10 silver."),
+                St("Offer Cory a lucrative deal", "task:dlc_stories_lucrative_deal", "npc:npc_engineer", "Cory"),
+                St("Tell Clotho how it went and get the giant carrot", "task:dlc_stories_date_success | task:dlc_stories_date_deny | task:dlc_stories_carrot_to_clotho", "npc:npc_witch", "Clotho, swamp", avail: "true"),
+                St("Bring the giant carrot to the Farmer", "task:dlc_stories_big_carrot_done", "npc:npc_farmer", "Farm"),
+                St("Take the Legionary helm from the chest in the Farmer's house", "task:dlc_stories_legionary_helm", "tag:farmers_house_chest", "Inside the Farmer's house")),
+
+            Art(5, "picklock", "helmet", "the Ancient lock pick", "the Legionary helm", "dlc_stories_cut_scene_6", "taskseen:dlc_stories_ancient_lock", "dlc_stories_lockpick_to_gerry",
+                St("Ask the Miller for his lockpicks", "taskseen:dlc_stories_miller_territory", "npc:npc_miller", "The mill", "He'll trade them for his stolen Comedy Show invitation.", avail: "true"),
+                St("Search the three spots around the Miller's home and the mill", "task:dlc_stories_miller_territory", "tr_quest_6_empty_obj", "Around the mill", "Search until the Beekeeper turns up with a fishing hook."),
+                St("Ask the Lighthouse keeper about the invitation", "task:dlc_stories_lighthouse_keeper", "npc:npc_light_keeper", "Lighthouse"),
+                St("Hold a Comedy Show in your tavern so the Lighthouse keeper can perform", "task:dlc_stories_comic_show", MyTavern, "Your tavern, the Talking skull",
+                    "The drum set comes with the show: there is nothing to build for it. Afterwards he gives you the Miller's invitation.", how: "event:players_tavern_builddesk::tavern_stand_up"),
+                St("Bring the invitation to the Miller: he gives you the lockpicks", "task:dlc_stories_miller_invitation | task:dlc_stories_ancient_lock", "npc:npc_miller", "The mill")),
+
+            Art(6, "medallion", "picklock", "the Priest's medallion", "the lockpicks", null, "taskseen:dlc_stories_medalion_of_priest", "dlc_stories_medallion_for_gerry",
+                St("Ask Dig for the priest's medallion", "taskseen:dlc_stories_booze_for_dig", "npc:npc_dig", "Dig's home, east of the Village", "He wants a bottle of booze for it.", avail: "true"),
+                St("Get a bottle of Booze", "item:bottle_booz_xxx>=1 | task:dlc_stories_booze_for_dig | task:dlc_stories_booze_after_week", null, null,
+                    "No distillery? Ask Snake on his day: he has it ready a week later.", how: "item:bottle_booz_xxx x1", avail: "true"),
+                St("Bring the booze to Dig: he gives you the medallion", "task:dlc_stories_medalion_of_priest & task:dlc_stories_bring_booze_dig | taskseen:dlc_stories_medallion_for_gerry", "npc:npc_dig", "Dig's home, east of the Village", avail: "true")),
+
+            Art(7, "dagger", "medallion", "the Legionary dagger", "the medallion", null, "taskseen:dlc_stories_dagger", "dlc_stories_dagger_to_gerry",
+                St("Ask Krezvold for the legionary dagger", "taskseen:dlc_stories_persuade_charm", "npc:npc_blacksmith", "The smithy in the Village", "In return he wants to hear Ms Charm sing in your tavern.", avail: "true"),
+                St("Persuade Ms Charm to sing in your tavern", "task:dlc_stories_persuade_charm", "npc:npc_actress", "Dead Horse tavern", "She asks for 20 silver. Haggle and she takes 10."),
+                St("Return to Krezvold: he gives you the dagger", "task:dlc_stories_krezvold_after_charm | task:dlc_stories_dagger", "npc:npc_blacksmith", "The smithy in the Village")),
+
+            Art(8, "buckle", "dagger", "the Ancient belt buckle", "the dagger", "dlc_stories_cut_scene_10", "taskseen:dlc_stories_belt_from_logger", "dlc_stories_belt_to_gerry",
+                St("Ask the Logger for his belt, then hear out the Beekeeper when he calls you over", "taskseen:dlc_stories_honey_barrel", "npc:npc_wood_cutter", "The Sawmill north of the Village", "The Logger refuses at first; the Beekeeper knows how to win him over.", avail: "true"),
+                St("Dig up the Beekeeper's barrel of honey", "item:honey_barrel>=1 | task:dlc_stories_honey_barrel", "gd:gd_pile_with_honey_tr_10_spawn", "A pile of soil by the Sawmill north of the Village", avail: "true"),
+                St("Bring the honey to the Beekeeper: he gives you a plaster", "task:dlc_stories_honey_barrel", "npc:npc_beekeeper", "The Beekeeper, in the Village"),
+                St("Bring the plaster to the Logger: he gives you the belt", "task:dlc_stories_logger_plaster | task:dlc_stories_belt_from_logger", "npc:npc_wood_cutter", "The Sawmill north of the Village")),
+
+            Art(9, "clay_shards", "buckle", "the Clay shards", "the belt buckle", null, "taskseen:dlc_stories_postsherds_from_adam", "dlc_stories_bring_postherds",
+                St("Ask Adam for the clay shards", "taskseen:dlc_stories_tavern_enhance", "npc:npc_potter", "Adam, the potter in the Village", "He wants your tavern at quality 40 first.", avail: "true"),
+                St("Raise your tavern's quality to 40", "zoneq:players_tavern>=40 | task:dlc_stories_tavern_enhance", MyTavern, "Your tavern, the Talking skull",
+                    "Build more and better tables, and put the artifacts Gerry gives back in the Cabinet with artifacts.", avail: "true"),
+                St("Tell Adam your tavern has gotten nicer", "task:dlc_stories_tavern_enhance", "npc:npc_potter", "Adam, the potter in the Village"),
+                St("Go to Adam's home at night and see who is bothering him", "task:dlc_stories_save_adam", "npc:npc_potter", "Adam's home in the Village", night: true),
+                St("Tell Adam his problem is solved: he gives you the shards", "task:dlc_stories_problem_solved | task:dlc_stories_postsherds_from_adam", "npc:npc_potter", "Adam, the potter in the Village")),
+
+            Art(10, "red_eye_amulet", "clay_shards", "the Amulet of the Ancient God", "the clay shards", null, "taskseen:dlc_stories_amulet_searching", "dlc_stories_bring_amulet_to_gerry",
+                St("Ask the Lighthouse keeper to sell you the amulet", "taskseen:dlc_stories_steal_amulet", "npc:npc_light_keeper", "Lighthouse", "He refuses, which opens the way to Snake.", avail: "true"),
+                St("Ask Snake to steal the amulet", "task:dlc_stories_steal_amulet & taskseen:dlc_stories_organize_rat_race", "npc:npc_cultist", "Church cellar, the dungeon gate", "He offers to do it if you help him: agree to that.", avail: "true"),
+                St("Hold a rat race in your tavern for Snake's cultists", "task:dlc_stories_organize_rat_race", MyTavern, "Your tavern, the Talking skull",
+                    how: "[!craft:players_tavern_builddesk::tavern_rat_race] build:rat_race_table; event:players_tavern_builddesk::tavern_rat_race"),
+                St("Return to Snake: he gives you the amulet", "task:dlc_stories_return_cultist | task:dlc_stories_amulet_searching", "npc:npc_cultist", "Church cellar, the dungeon gate")),
+
+            Art(11, "handcuff", "red_eye_amulet", "the Ancient shackles", "the amulet", null, "taskseen:dlc_stories_shackles_searching", "dlc_stories_shackles_searching",
+                St("Dig up the ancient shackles", "item:tr_handcuff>=1", "gd:gd_tr_13_pile_spawn|gd:gd_tr_13_pile_spawn_2|gd:gd_tr_13_pile_spawn_3", "Three piles of soil between the graveyard and the swamp",
+                    "Only one of the piles hides the shackles: dig until you have them. Keep the other finds too.")),
+
+            Art(12, "pickaxe", "handcuff", "the Ancient pickaxe", "the shackles", "dlc_stories_cut_scene_14", "taskseen:dlc_stories_ask_koukold", "dlc_stories_bring_pickaxe_tg",
+                St("Ask Koukol about the ancient pickaxe", "task:dlc_stories_ask_koukold & taskseen:dlc_stories_help_koukol", "npc:npc_hunchback", "Mountain Fort", "He wants to be rid of his hump.", night: true),
+                St("Ask Clotho to help Koukol: she gives you a scroll", "task:dlc_stories_help_koukol", "npc:npc_witch", "Clotho, swamp"),
+                St("Bring the scroll to Koukol", "task:dlc_stories_bring_scroll", "npc:npc_hunchback", "Mountain Fort", "He'll bring the dark organ himself the next evening; any choice will do.", night: true),
+                St("Meet Koukol again the following evening", "task:dlc_stories_koukol_next_week", "npc:npc_hunchback", "Mountain Fort", night: true),
+                St("Build a Tavern table II in your tavern", "phrase:@tr_quest_14_after_tavern_improve_1 | task:dlc_stories_improve_tavern", MyTavern, "Your tavern, the Talking skull",
+                    "Koukol taught you the recipe. No free spot? Remove an old table first.", how: "build:tavern_table_2", avail: "taskseen:dlc_stories_improve_tavern"),
+                St("Return to Koukol: he gives you the pickaxe", "task:dlc_stories_improve_tavern", "npc:npc_hunchback", "Mountain Fort", night: true)),
+
+            Art(13, "key", "pickaxe", "the Ancient keys", "the pickaxe", null, "taskseen:dlc_stories_enter_adam_h", "dlc_stories_find_keys",
+                St("Ask Adam to show you his collection", "taskseen:dlc_stories_bring_vase_ta", "npc:npc_potter", "Adam, the potter in the Village", "The keys are inside his house, and he won't let just anyone in.", avail: "true"),
+                St("Bring Adam 3 porcelain pitchers", "task:dlc_stories_bring_vase_ta", "npc:npc_potter", "Adam, the potter in the Village", how: "item:ceramic_3 x3"),
+                St("Ask the Merchant for the 3 rare vases", "task:dlc_stories_buy_vase_from_m", "npc:npc_merchant", null, "He has already sold them, to the Beekeeper."),
+                St("Ask the Beekeeper about the vases", "task:dlc_stories_buy_vase_from_bk", "npc:npc_beekeeper", "The Beekeeper, in the Village"),
+                St("Ask Dig for the bee poison", "task:dlc_stories_dig_bee_poison", "npc:npc_dig", "Dig's home, east of the Village", "The answer to his riddle is \"Cakes\"."),
+                St("Bring the bee poison to the Beekeeper: he gives you the vases", "task:dlc_stories_bring_bee_poison", "npc:npc_beekeeper", "The Beekeeper, in the Village"),
+                St("Bring the vases to Adam", "task:dlc_stories_vases_to_adam", "npc:npc_potter", "Adam, the potter in the Village"),
+                St("Go inside Adam's house and take the ancient keys from the chest", "item:tr_key>=1 | task:dlc_stories_enter_adam_h & item:tr_key>=1", "tag:adams_house_chest", "Inside Adam's house", avail: "task:dlc_stories_vases_to_adam")),
+
+            Art(14, "resin_pot", "key", "the Clay pot of tar", "the ancient keys", null, "taskseen:dlc_stories_dig_out_pile_wh", null,
+                St("Dig up the clay pot of tar on Witch Hill", "task:dlc_stories_dig_out_pile_wh", "gd:gd_tr_16_pile_spawn", "A pile of soil on Witch Hill",
+                    "If you find several things there, the clay pot of tar is the one Gerry wants.")),
+
+            Art(15, "bellas_ring", "resin_pot", "the Priestess' Ring", "the clay pot of tar", null, "taskseen:dlc_stories_farmer_ring", "dlc_stories_bring_ring",
+                St("Ask the Farmer about his late wife", "task:dlc_stories_farmer_ring", "npc:npc_farmer", "Farm"),
+                St("Talk to the Farmer's son about his mother", "task:dlc_stories_son_mother", "npc:npc_farmers son", "By the farm"),
+                St("Talk to the Miller about his brother's wife", "task:dlc_stories_miller_mother", "npc:npc_miller", "The mill"),
+                St("Ask Clotho about the Farmer's wife", "task:dlc_stories_clotho_mother", "npc:npc_witch", "Clotho, swamp"),
+                St("Talk to the Farmer about his wife", "task:dlc_stories_farmer_mother_2", "npc:npc_farmer", "Farm"),
+                St("Check in on the Farmer", "task:dlc_stories_farmer_once_more", "npc:npc_farmer", "Farm", "If he has nothing to say yet, give him some time."),
+                St("Get Bella's ring: buy the Farmer's for 1 gold, or dig up the other one from her grave", "taskseen:dlc_stories_bring_ring", "npc:npc_farmer", "Farm; the grave is in the field",
+                    "The two rings are identical. Buying his pays for his son's studies; the grave is free.", avail: "task:dlc_stories_farmer_once_more")),
+
+            Art(16, "signet", "bellas_ring", "the Priest's signet", "the ring", "dlc_stories_cut_scene_18", "taskseen:dlc_stories_priests_signet", "dlc_stories_signet_to_gerry",
+                St("Ask Dig for the priest's signet", "taskseen:dlc_stories_farmer_rat", "npc:npc_dig", "Dig's home, east of the Village", "He wants a champion rat for it.", avail: "true"),
+                St("Ask the Lighthouse keeper for his best rat", "task:dlc_stories_farmer_rat", "npc:npc_light_keeper", "Lighthouse"),
+                St("Talk to Koukol about rats", "task:dlc_stories_koukol_rat", "npc:npc_hunchback", "Mountain Fort", night: true),
+                St("Buy the Gypsy Baron's rat for 1 gold", "task:dlc_stories_baron_rat", "npc:npc_gypsy", "Gypsy camp"),
+                St("Bring the rat to Dig: he gives you the signet", "task:dlc_stories_rat_for_dig | task:dlc_stories_priests_signet", "npc:npc_dig", "Dig's home, east of the Village")),
+
+            Art(17, "brick", "signet", "the Brick from the Church", "the signet", "dlc_stories_cut_scene_9", "taskseen:dlc_stories_get_brick", "dlc_stories_get_brick",
+                St("Take a brick from the Church", "item:tr_brick>=1", "tr_quest_19_empty_obj", "Church")),
 
             G("ss_best", "Excellent events", "Your own tavern", SS, A("dlc_stories_good_alcoparty", "dlc_stories_good_stand_up", "dlc_stories_good_sharmel_song", "dlc_stories_good_rat_race", "dlc_stories_15_events"), "ach:dlc_stories_first_alcoparty", "after your first events",
                 "Tip: save while asleep with everything stocked, run one event, then reload for the next.",

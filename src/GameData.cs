@@ -400,6 +400,7 @@ namespace GKQuestHelper
         {
             { "tavern", "Tavern" }, { "church", "church_0" }, { "home", "house_1" }, { "alarich_tent_inside", "refugee_camp_tent_2" },
             { "morgue", "morgue_1" }, { "souls", "morgue_1" }, { "euric_room", "morgue_1" }, { "alchemy", "morgue_1" },
+            { "players_tavern", "teleport_outside_tavern_custom" }, { "player_tavern_cellar", "teleport_outside_tavern_custom" },
             { "cellar", "morgue_1" }, { "cellar_storage", "morgue_1" }, { "sacrifice", "morgue_1" },
         };
 
@@ -439,11 +440,28 @@ namespace GKQuestHelper
             return hit;
         }
 
+        /// <summary>The pile of soil the game put at a named map point; null once it's dug up.</summary>
+        static WorldGameObject Buried(string point)
+        {
+            var gd = WorldMap.GetGDPointByGDTag(point, false, false);
+            if (gd == null) return null;
+            Vector2 at = gd.transform.position;
+            return WorldMap.GetWorldGameObjectsByObjId("pile_on_ground")?.Where(o => o != null && !o.is_removed && (o.pos - at).sqrMagnitude < 100f * 100f)
+                .OrderBy(o => (o.pos - at).sqrMagnitude).FirstOrDefault();
+        }
+
+        // chests inside village houses, which are no zone of their own: from outside, aim for the house
+        static readonly Dictionary<string, string> HouseOf = new Dictionary<string, string>
+        {
+            { "farmers_house_chest", "village_farmer_house_mid" }, { "adams_house_chest", "mf_potter_wheel_1_decor" },
+        };
+
         static WorldGameObject Find(string target)
         {
             if (string.IsNullOrEmpty(target)) return null;
             if (target.StartsWith("tag:")) return WorldMap.GetWorldGameObjectByCustomTag(target.Substring(4), true);
             if (target.StartsWith("zone:")) return InZone(target.Substring(5));
+            if (target.StartsWith("gd:")) return Buried(target.Substring(3));
             var list = WorldMap.GetWorldGameObjectsByObjId(target);
             if (list == null || list.Count == 0) return null;
             var me = MainGame.me.player.pos;
@@ -457,7 +475,22 @@ namespace GKQuestHelper
             var me = MainGame.me.player.pos;
             bool parked = Parked(w.pos);
             bool indoorsFromOutside = w.pos.y < IndoorY && me.y > IndoorY;
-            if (!parked && !indoorsFromOutside) return w;
+            if (!parked && !indoorsFromOutside)
+            {
+                // your tavern's cellar is reached from the taproom: from there, aim for the stairs
+                try
+                {
+                    if (w.GetMyWorldZoneId() == "player_tavern_cellar" && MainGame.me.player.GetMyWorldZoneId() == "players_tavern")
+                        return Find("tag:tp_tavern_to_cellar_b_") ?? w;
+                }
+                catch { }
+                return w;
+            }
+            if (!string.IsNullOrEmpty(w.custom_tag) && HouseOf.TryGetValue(w.custom_tag, out var house))
+            {
+                var h = Find(house);
+                if (h != null) return h;
+            }
             if (NpcLandmark.TryGetValue(w.obj_id, out var lm))
             {
                 var l = Find(lm);

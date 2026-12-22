@@ -322,6 +322,47 @@ namespace GKQuestHelper
             return subs;
         }
 
+        /// <summary>Everything an event in your tavern costs, with what you have: alcohol to sell, reputation stars, flyers, faith.</summary>
+        public static List<Sub> ForEvent(string craftId)
+        {
+            Init();
+            var subs = new List<Sub>();
+            CraftDefinition c = GameBalance.me.GetDataOrNull<ObjectCraftDefinition>(craftId) ?? GameBalance.me.GetDataOrNull<CraftDefinition>(craftId);
+            if (c == null) return subs;
+            const string star = "tavern_reputation_item";
+            int want = c.needs.Where(n => n != null && n.id == star).Sum(n => n.value);
+            if (want > 0)
+            {
+                var bar = WorldMap.GetWorldGameObjectByCustomTag("tavern_reputation_bar", true);
+                int have = bar?.data?.inventory?.Where(i => i != null && i.id == star).Sum(i => i.value) ?? 0;
+                if (have >= want) subs.Add(new Sub { Text = "Have " + want + " reputation stars (" + have + ")", Done = true });
+                else
+                {
+                    int stock = 0;
+                    try
+                    {
+                        var sells = MainGame.me.save.players_tavern_engine.ITEMS_SELLING_IN_TAVERN;
+                        foreach (var inv in WorldZone.GetZoneByID("player_tavern_cellar")?.GetMultiInventory() ?? new List<Inventory>())
+                            stock += inv.data.inventory.Where(i => i != null && sells.Contains(i.id)).Sum(i => i.value);
+                    }
+                    catch { }
+                    subs.Add(new Sub
+                    {
+                        Text = stock > 0 ? "Keep the cellar stocked with alcohol (" + stock + " for sale now)" : "Put beer, mead or wine on the pallets in your tavern's cellar (nothing for sale now)",
+                        Detail = "Yorick sells it around the clock, and every sale fills the Reputation bar.",
+                        Target = "players_tavern_cellar_builddesk",
+                        Done = stock > 0,
+                    });
+                    int pct = (int)Math.Floor((bar?.GetParam("tavern_reputation") ?? 0f) * 100f);
+                    subs.Add(new Sub { Text = "Earn " + want + " reputation stars (" + have + "/" + want + ", next one " + pct + "% full)", Detail = "They come from alcohol sales; better drinks and a better tavern fill the bar faster." });
+                }
+            }
+            foreach (var n in c.needs)
+                if (n != null && n.id != star && n.id != "faith" && n.id != "money") subs.AddRange(ForItem(n.id, n.value));
+            subs.Add(new Sub { Text = "Start \"" + ObjName(craftId.Substring(craftId.LastIndexOf(':') + 1)) + "\" at the Talking skull in your tavern", Detail = "Costs " + Items(c.needs), Target = "players_tavern_builddesk" });
+            return subs;
+        }
+
         /// <summary>Where to get things no recipe makes.</summary>
         static string Source(string id)
         {

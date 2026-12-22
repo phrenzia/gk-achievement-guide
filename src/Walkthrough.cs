@@ -28,6 +28,7 @@ namespace GKQuestHelper
         public string Unlock;       // condition: when the story makes this possible (null = from the start)
         public string UnlockHint;   // shown while locked
         public string Warn;         // missable / choice warning
+        public string Purpose;      // why it matters, for goals that earn nothing themselves
         public GStep[] Steps = new GStep[0];
     }
 
@@ -176,7 +177,7 @@ namespace GKQuestHelper
         public static string ManualKey(Goal g, int i) => (Renumbered.Contains(g.Id) ? "step2:" : "step:") + g.Id + ":" + i;
 
         public static bool IsDone(Goal g, Ctx c)
-            => g.Ach.Length > 0 ? g.Ach.All(c.AchDone.Contains) : g.Steps.Select((s, i) => c.Eval(s.Done, ManualKey(g, i))).All(x => x);
+            => g.Ach.Length > 0 ? g.Ach.All(c.AchDone.Contains) : g.Steps.Select((s, i) => StepDone(g, i, c)).All(x => x);
 
         /// <summary>Index of the step to do now: the one after the last finished step.</summary>
         public static int CurrentStep(Goal g, Ctx c)
@@ -366,6 +367,7 @@ namespace GKQuestHelper
                         subs.AddRange(Howto.ForItem(body.Trim(), n));
                     }
                     else if (p.StartsWith("build:")) subs.AddRange(Howto.ForBuilding(p.Substring(6).Trim()));
+                    else if (p.StartsWith("event:")) subs.AddRange(Howto.ForEvent(p.Substring(6).Trim()));
                     else if (p.StartsWith("craft:")) subs.AddRange(Howto.ForCraft(p.Substring(6).Trim()));
                     else if (p.StartsWith("tech:")) subs.AddRange(Howto.ForTech(GameBalance.me.GetDataOrNull<TechDefinition>(p.Substring(5).Trim())));
                 }
@@ -448,7 +450,7 @@ namespace GKQuestHelper
                     e.Waiting = "Only on " + Week.NameOfSin(sin) + " (" + Week.RelDays(e.DueDay, today) + ")";
                 else if (now.Night && !IsNight())
                     e.Waiting = "Only at night: come back after dark";
-                if (e.Waiting != null) { e.Badge = "waiting"; e.Sub = e.Waiting; if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + "."; return e; }
+                if (e.Waiting != null) { e.Badge = "waiting"; e.Sub = e.Waiting; if (e.Why.Length == 0) e.Why = Earns(g, e); return e; }
 
                 // how to do it, from the game's recipes: the first unfinished line is where the trail goes
                 // the goal you are on is worked out fresh every refresh; the rest at most every 10 seconds
@@ -469,9 +471,11 @@ namespace GKQuestHelper
                     }
                 if (e.Targets.Count > 0) e.NoWalk = false;
             }
-            if (e.Why.Length == 0) e.Why = "Earns: " + e.Reward + ".";
+            if (e.Why.Length == 0) e.Why = Earns(g, e);
             return e;
         }
+
+        static string Earns(Goal g, Entry e) => g.Ach.Length > 0 ? "Earns: " + e.Reward + "." : g.Purpose ?? "Moves the story on.";
 
         static string Where(GStep st, int today)
         {
@@ -508,7 +512,7 @@ namespace GKQuestHelper
         {
             if (string.IsNullOrEmpty(target)) { e.NoWalk = true; return; }
             target = target.Split('|')[0];
-            if (target.StartsWith("zone:")) return;
+            if (target.StartsWith("zone:") || target.StartsWith("gd:")) return;
             if (target.StartsWith("tag:")) e.TargetCustomTag = target.Substring(4);
             else if (target.StartsWith("npc:")) e.TargetObjId = target.Substring(4);
             else if (target.StartsWith("tech:")) { e.TechId = target.Substring(5); e.NoWalk = true; }
