@@ -180,7 +180,7 @@ namespace GKQuestHelper
             { "fish_2", "Catch fish you haven't caught yet: try every fishing spot, rod and bait." },
             { "fish_3", "Catch fish you haven't caught yet: try every fishing spot, rod and bait." },
             { "fish_200", "Catch fish, any kind." },
-            { "eat_healpots", "Drink health potions (the dungeon is the natural place)." },
+            { "eat_healpots", "Drink health potions, any time. Make red ones at the alchemy workbench if you run low." },
             { "player_die", "Die 7 times; you just wake up at home, so the dungeon is the easy place." },
         };
 
@@ -356,7 +356,7 @@ namespace GKQuestHelper
                     From = "Runs alongside the route",
                     Why = Desc(id),
                     Reward = Name(id),
-                    Steps = { new Step(hint, false), new Step("Progress: " + a.Have + " of " + a.Want, false) },
+                    Steps = new[] { new Step(hint, false), new Step("Progress: " + a.Have + " of " + a.Want, false) }.Concat(Collections.For(id)).ToList(),
                     Needs = { new Need { Item = "Count", Have = a.Have, Want = a.Want } },
                     NoWalk = true,
                 });

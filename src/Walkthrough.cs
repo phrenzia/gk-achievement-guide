@@ -233,6 +233,7 @@ namespace GKQuestHelper
             Howto.BeginRefresh();
             _freshFor = Store.Data.ActiveGoal ?? _lastActive;
             var c = Ctx.Read();
+            Backups.Tick(c);
             if (!c.AchDone.Contains("decore_dtemple") && c.Eval("taskseen:snake_stars")) Shrine.Check();
             _live = new Dictionary<string, Step>();
             foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
@@ -358,6 +359,7 @@ namespace GKQuestHelper
                         if (!c.Eval(p.Substring(1, end - 1))) continue;
                         p = p.Substring(end + 1).Trim();
                     }
+                    if (p == "camp") { subs.AddRange(Collections.Camp()); continue; }
                     if (p.StartsWith("shrine:")) { subs.AddRange(Shrine.Subs(int.Parse(p.Substring(7)))); continue; }
                     if (p.StartsWith("item:"))
                     {
@@ -461,7 +463,7 @@ namespace GKQuestHelper
                 // then the step's own place; research gets its own button and doesn't switch the trail off
                 var openSubs = e.Subs.Where(x => !x.Done).ToList();
                 e.TechId = openSubs.FirstOrDefault(x => x.TechId != null)?.TechId;
-                foreach (var x in openSubs) if (x.Target != null && !e.Targets.Contains(x.Target)) e.Targets.Add(x.Target);
+                foreach (var x in openSubs) foreach (var t in (x.Target ?? "").Split('|')) if (t.Length > 0 && !e.Targets.Contains(t)) e.Targets.Add(t);
                 var own = now.Target ?? (live != null ? "npc:" + live : null);
                 if (own != null && !own.StartsWith("tech:"))
                     foreach (var part in own.Split('|'))

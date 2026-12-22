@@ -184,8 +184,9 @@ namespace GKQuestHelper
                 St("Give them to the Inquisitor", "ach:all_darkparts", "npc:npc_inquisitor", "Witch Hill")),
 
             G("betray", "He trusted you...", "The Inquisitor", Base, A("betray_gerry"), "ach:all_darkparts", "after you give the Inquisitor the dark organs",
-                "A story choice. Back up your save first. Picking Gerry means the Inquisitor stops looking for him.",
-                St("A week after the dark organs the Inquisitor asks for more evidence: choose 'About Gerry'", "ach:betray_gerry", "npc:npc_inquisitor", "Witch Hill")),
+                "Missable: he asks once, and only the answer about Gerry earns this. The guide keeps a copy of your save from before he asks, as an extra slot in the load menu.",
+                St("A week after the dark organs the Inquisitor asks for more evidence: answer 'I could bring you a talking skull. His name is Gerry.'", "ach:betray_gerry", "npc:npc_inquisitor", "Witch Hill",
+                    "Don't pick the cult shrine or 'I wouldn't know anything': the question doesn't come back. Nothing happens to Gerry.")),
 
             // ---------------- Snake ----------------
             // His order, from his own dialogue: key and gate -> Bucket of Blood + Bloody Nails -> the ritual that summons a chicken
@@ -309,8 +310,8 @@ namespace GKQuestHelper
                     avail: "craft:players_tavern_builddesk::tavern_rat_race", wait: "Opens when Snake asks for one (artifact 10, the amulet)")),
 
             G("ss_quality", "Tavern quality 20 / 40 / 80", "Your own tavern", SS, A("dlc_stories_tavern_q_20", "dlc_stories_tavern_q_40", "dlc_stories_tavern_q_80"), "ach:dlc_stories_build_tavern", "after the tavern is built", null,
-                St("Improve tables, chairs and decorations to reach quality 20", "ach:dlc_stories_tavern_q_20", MyTavern),
-                St("Upgrade the tavern and reach quality 40", "ach:dlc_stories_tavern_q_40", MyTavern, null, "Koukol's and Adam's tasks ask for this too."),
+                St("Reach quality 20: put your next artifact in the Cabinet with artifacts, or build another table", "ach:dlc_stories_tavern_q_20", MyTavern, null, "A finished Tavern table gives 5, the Cabinet 5, each artifact in it 1. Two tables, the Cabinet and four artifacts make 19, so the next artifact tips it over. A table that isn't finished takes 2 away. Stars and events don't need 20."),
+                St("Upgrade the tavern and reach quality 40", "ach:dlc_stories_tavern_q_40", MyTavern, null, "The Tavern upgrade and barrels (3 each) open with Adam's part of the artifact story. Tavern table II gives 10; Koukol's part opens it."),
                 St("Build a rat-race table and a Cabinet with artifacts (put every artifact in it) to reach 80", "ach:dlc_stories_tavern_q_80", MyTavern, null, "Rat-race table: 4 Tavern table II and 3 barrels.")),
 
             // ---------------- Stranger Sins: Gerry's artifacts, one goal each ----------------
@@ -460,7 +461,7 @@ namespace GKQuestHelper
                 St("Make Memory tincture and apply it to the vampire's shoe", "ach:dlc_refugees_s37", "alchemy_builddesk", "Alchemy", how: "item:memory_potion x1")),
 
             G("gc_golems", "Exterminate!", "The vampire", GC, A("dlc_refugees_s28"), "taskseen:s_ev_26_1_survey | ach:dlc_refugees_s28", "after the first golem ambush with Teodoro",
-                "Missable: the golems vanish once the story moves past the Viewing tower. Kill all three before building it.",
+                "Missable: the golems vanish once the story moves past the Viewing tower. Kill all three before building it. The guide keeps a copy of your save from before that, as an extra slot in the load menu.",
                 St("Kill the golem north-west of the graveyard (south of the quarry)", "manual | ach:dlc_refugees_s28", "steep_stone", "South of the quarry"),
                 St("Kill the golem north-east of the graveyard (south of the burned house)", "manual | ach:dlc_refugees_s28", "zone:burned_house", "South of the burned house"),
                 St("Kill the golem north-east of the Village (south of the camp)", "ach:dlc_refugees_s28", "npc:npc_gypsy", "South of the gypsy camp")),
@@ -499,14 +500,15 @@ namespace GKQuestHelper
                 St("Build the viewing tower", "ach:dlc_refugees_city_3_fin", Camp, "Refugee camp", avail: "task:dlc_refugees_city_3_2_swords")),
 
             G("gc_ending", "Lesser evil, and saving the refugees", "The vampire", GC, A("dlc_refugees_s40", "dlc_refugees_s46_or_s53"), "ach:dlc_refugees_s37 & ach:dlc_refugees_city_3_fin", "later in the vampire story",
-                "The ending choice. The 'Sad Ending' (agree, then betray Beatrice) does NOT give Refugees are safe. This route refuses her. Back up your save first.",
+                "The ending choice. The 'Sad Ending' (agree, then betray Beatrice) does NOT give Refugees are safe. This route refuses her. Do Paradise first if you can, in case the refugees leave. The guide keeps a copy of your save from before this, as an extra slot in the load menu.",
                 St("When Lady Beatrice makes her offer, refuse it", "ach:dlc_refugees_s40", "house_1"),
                 St("Tell Koukol about Beatrice's plan and pick his LAST dialogue option", "task:dlc_refugees_s_ev_61_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night", avail: "ach:dlc_refugees_s40", night: true),
                 St("Meet Koukol the next night and pay him 3 gold", "task:dlc_refugees_s_ev_68_pay_koukol | ach:dlc_refugees_s46_or_s53", "npc:npc_hunchback", "Mountain Fort, at night", night: true),
                 St("Tell Teodoro the camp is safe", "ach:dlc_refugees_s46_or_s53", "refugee_camp_tent_1", "Refugee camp")),
 
-            G("gc_paradise", "Paradise", "The refugee camp", GC, A("dlc_refugees_paradise"), "ach:dlc_refugees_city_3_fin", "after the camp is fortified", null,
-                St("Pay back the Moneylender and finish every refugee's tasks", "ach:dlc_refugees_paradise", "npc:npc_refugee_moneylender", "Refugee camp")),
+            G("gc_paradise", "Paradise", "The refugee camp", GC, A("dlc_refugees_paradise"), "ach:dlc_refugees_city_3_fin", "after the camp is fortified",
+                "Do this before Lady Beatrice's ending: it only counts while the camp is lived in.",
+                St("Raise the camp's score to 16", "ach:dlc_refugees_paradise", Camp, "Refugee camp", "It's earned the moment the camp's score is 16. Build and improve everything the camp desk offers, and finish the refugees' own tasks: they open more to build.", how: "camp")),
 
             // ---------------- Better Save Soul: the therapy ----------------
             G("bss_therapy1", "First therapy session", "Euric", BSS, A("dlc_souls_s_s_15", "dlc_souls_s_s_16_1"), "ach:dlc_souls_s_s_6b_2", "after Euric's room", null,
@@ -542,7 +544,7 @@ namespace GKQuestHelper
                 St("Clean up outside the Dead Horse, fix the clothesline and clear the garbage at the Town's southern border", "ach:dlc_souls_s_s_41", DeadHorse, "Village", "Clothesline: 2 sticks, 2 hemp rope.", avail: "task:dlc_souls_s39_4")),
 
             G("bss_smiler", "Return to the beginning", "Euric", BSS, A("dlc_souls_s_s_46"), "ach:dlc_souls_s_s_41", "after the village repairs",
-                "Back up your save before this one: you can lose the ghost.",
+                "You can lose the ghost here. The guide keeps a copy of your save from before this, as an extra slot in the load menu.",
                 St("Talk to Smiler", "task:dlc_souls_s42 | ach:dlc_souls_s_s_46", "npc:npc_smiler", "Souls room", avail: "true"),
                 St("Ask Snake about the Keeper's Book, then Gerry", "task:dlc_souls_s43 | ach:dlc_souls_s_s_46", Gerry, "Morgue"),
                 St("Search Gerry's crate: the missing pages are in the gravedigger's book", "task:dlc_souls_s44 | ach:dlc_souls_s_s_46", Gerry, "Morgue"),
@@ -550,7 +552,7 @@ namespace GKQuestHelper
 
             // ---------------- the ending: last ----------------
             G("portal", "Back home", "The ending", Base, A("hidden_portal"), "ach:hidden_imyourfather & ach:hidden_act_astro & ach:hidden_merch_bish", "after the three big NPC stories",
-                "This is the main story's ending. Do it last and back up your save first.",
+                "This is the main story's ending. Do it last. The guide keeps a copy of your save from before this, as an extra slot in the load menu.",
                 St("Ask Snake to help you find the six magical items", "task:player_items", "npc:npc_cultist", "Cellar"),
                 St("Craft the Spirit Laser from the six items", "task:player_gun | task:player_laser", ChurchDesk),
                 St("Get the Inquisitor to remove the guard from the portal", "task:inquisitor_guard", "npc:npc_inquisitor", "Witch Hill"),

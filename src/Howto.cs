@@ -348,13 +348,13 @@ namespace GKQuestHelper
                     catch { }
                     subs.Add(new Sub
                     {
-                        Text = stock > 0 ? "Keep the cellar stocked with alcohol (" + stock + " for sale now)" : "Put beer, mead or wine on the pallets in your tavern's cellar (nothing for sale now)",
-                        Detail = "Yorick sells it around the clock, and every sale fills the Reputation bar.",
-                        Target = "players_tavern_cellar_builddesk",
+                        Text = stock > 0 ? "Keep the cellar stocked with alcohol (" + stock + " for sale now)" : "Put beer, wine or booze on the pallet in your tavern's cellar (nothing for sale now)",
+                        Detail = "The pallet stands downstairs, close to Gerry. Open it like a chest and move the bottles and mugs in, or carry over a crate of 20 from the Crate factory. More pallets ('Box rack') can be built at the cellar's desk. Yorick sells it around the clock.",
+                        Target = "tavern_cellar_rack_2|tavern_cellar_rack|players_tavern_cellar_builddesk",
                         Done = stock > 0,
                     });
                     int pct = (int)Math.Floor((bar?.GetParam("tavern_reputation") ?? 0f) * 100f);
-                    subs.Add(new Sub { Text = "Earn " + want + " reputation stars (" + have + "/" + want + ", next one " + pct + "% full)", Detail = "They come from alcohol sales; better drinks and a better tavern fill the bar faster." });
+                    subs.Add(new Sub { Text = "Earn " + want + " reputation stars (" + have + "/" + want + ", next one " + pct + "% full)", Detail = "Only the number of drinks sold counts: around 110 for each star at a small tavern, about 6 days of sales. Bronze beer fills the bar as fast as gold, so sell the cheap ones and keep the good ones for events." });
                 }
             }
             foreach (var n in c.needs)

@@ -31,7 +31,7 @@ namespace GKQuestHelper
                 return CfgY.Value;
             }
         }
-        public static ConfigEntry<bool> CfgLogDialogue, CfgDumpText;
+        public static ConfigEntry<bool> CfgLogDialogue, CfgDumpText, CfgBackups;
         public ConfigEntry<KeyCode> CfgJournalKey, CfgGuideKey, CfgFoldKey;
 
         public Snapshot Snap = new Snapshot();
@@ -65,6 +65,7 @@ namespace GKQuestHelper
             CfgTrailOpacity = Config.Bind("Guide", "TrailOpacity", 0.35f, "How visible the direction arrow is (0..1, at least 0.6).");
             CfgLogDialogue = Config.Bind("Heard", "LogDialogue", true, "Write every NPC line to BepInEx/config/GKQuestHelper/dialogue_log.txt (helps improve day detection).");
             CfgDumpText = Config.Bind("Heard", "DumpGameText", false, "Once per language, write the game's text table to BepInEx/config/GKQuestHelper (used to improve the helper).");
+            CfgBackups = Config.Bind("General", "SafetyCopies", true, "Before a one-way story choice, keep a copy of your last save as an extra slot in the load menu, and keep your last 10 saves in BepInEx/config/GKQuestHelper/backups.");
             CfgJournalKey = Config.Bind("Keys", "Journal", KeyCode.J, "Open/close the full journal.");
             CfgGuideKey = Config.Bind("Keys", "ToggleTrail", KeyCode.G, "Show/hide the trail, marker and glow.");
             CfgFoldKey = Config.Bind("Keys", "FoldOverlay", KeyCode.F6, "Press once to fold the overlay to one line, again to hide it, again to show it.");
