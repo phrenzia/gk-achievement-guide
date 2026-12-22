@@ -54,7 +54,7 @@ namespace GKQuestHelper
 
             var r = RectOf(item);
             if (r.width < 4) return;
-            float k = Screen.height / 1080f;
+            float k = GameArt.UiK;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
             var gold = new Color(1f, 0.82f, 0.35f, 0.55f + 0.45f * pulse);
             float pad = (4 + 3 * pulse) * k, t = 3 * k;

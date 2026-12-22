@@ -31,11 +31,19 @@ namespace GKQuestHelper
             return null;
         }
 
-        /// <summary>Screen pixels per art pixel for panels: matches the game's own UI (2x at 1080p).</summary>
-        public static int ArtPx => Mathf.Max(1, Mathf.RoundToInt(Screen.height / 540f));
+        /// <summary>Size of small panels and slots. The game draws its own HUD at the same pixel size at every resolution
+        /// it offers (up to 1440p), so ours stays 1 there too and only grows, in whole steps, on 4K and up.</summary>
+        public static int UiK => Mathf.Max(1, Mathf.Min(Screen.height / 1080, Screen.width / 1280));
+
+        /// <summary>Screen pixels per art pixel for panels: matches the game's own UI.</summary>
+        public static int ArtPx => 2 * UiK;
+
+        /// <summary>The scale a window was designed at. Text and frames keep the proportions they have there, so a layout that
+        /// fits once fits at any resolution. 0 = drawing in real screen pixels.</summary>
+        public static float RefK = 0f;
 
         /// <summary>Virtual units per art pixel under the current GUI.matrix.</summary>
-        public static float Unit => ArtPx / Mathf.Max(0.01f, GUI.matrix.m00);
+        public static float Unit => RefK > 0 ? 2f / RefK : ArtPx / Mathf.Max(0.01f, GUI.matrix.m00);
 
         /// <summary>Nine-slice a sprite into r. Borders are in art pixels.</summary>
         public static bool Sliced(Rect r, string sprite, int l, int t, int rt, int b, Color? tint = null, float unit = -1)
@@ -285,8 +293,8 @@ namespace GKQuestHelper
 
         public static int FontPx(int size, Face f)
         {
-            // follow the panel's own scale, so text stays in proportion to it; the journal asks for a bigger size
-            float want = GUI.matrix.m00 * TextBoost * size / 14f;
+            // follow the panel's own scale, so text stays in proportion to it; big windows ask for a bigger size
+            float want = (RefK > 0 ? RefK : GUI.matrix.m00) * TextBoost * size / 14f;
             return Mathf.Max(1, Mathf.RoundToInt(want));
         }
 
@@ -295,9 +303,9 @@ namespace GKQuestHelper
         class Baked { public Texture2D Tex; public int W, H; public int Used; }
         static readonly Dictionary<string, Baked> Cache = new Dictionary<string, Baked>();
 
-        static Baked Bake(Face f, string s, Color32 col, Color32 outline, bool hasOutline)
+        static Baked Bake(Face f, string s, Color32 col, Color32 outline, bool hasOutline, int up)
         {
-            string key = (int)f + "|" + col.r + "," + col.g + "," + col.b + "," + col.a + "|" + (hasOutline ? outline.r + "," + outline.g + "," + outline.b + "," + outline.a : "-") + "|" + s;
+            string key = up + "|" + (int)f + "|" + col.r + "," + col.g + "," + col.b + "," + col.a + "|" + (hasOutline ? outline.r + "," + outline.g + "," + outline.b + "," + outline.a : "-") + "|" + s;
             if (Cache.TryGetValue(key, out var b) && b.Tex != null) { b.Used = Time.frameCount; return b; }
 
             s = Clean(f, s);
@@ -355,9 +363,12 @@ namespace GKQuestHelper
                     }
                 for (int i = 0; i < px.Length; i++) if (o[i].a > 0) px[i] = o[i];
             }
-            var flipped = new Color32[px.Length];
-            for (int yy = 0; yy < h; yy++) Array.Copy(px, yy * w, flipped, (h - 1 - yy) * w, w);
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            // "up": enlarged in whole steps first, so an in-between size can be smoothed down evenly
+            int tw = w * up, th = h * up;
+            var flipped = new Color32[tw * th];
+            for (int yy = 0; yy < th; yy++)
+                for (int xx = 0; xx < tw; xx++) flipped[(th - 1 - yy) * tw + xx] = px[yy / up * w + xx / up];
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false) { filterMode = up > 1 ? FilterMode.Bilinear : FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             tex.SetPixels32(flipped);
             tex.Apply(false, true);
 
@@ -380,7 +391,7 @@ namespace GKQuestHelper
         // ---------- layout in virtual units ----------
 
         /// <summary>Virtual units per font pixel at this size.</summary>
-        public static float Scale(int size, Face f) => FontPx(size, f) / Mathf.Max(0.01f, GUI.matrix.m00);
+        public static float Scale(int size, Face f) => FontPx(size, f) / (RefK > 0 ? RefK : Mathf.Max(0.01f, GUI.matrix.m00));
 
         public static float Width(string s, int size, Face f) { f = Pick(f, s ?? ""); return WidthPx(f, s ?? "") * Scale(size, f); }
 
@@ -440,12 +451,14 @@ namespace GKQuestHelper
                 default: y = r.y; break;
             }
             float pad = outline.HasValue ? sc : 0;
-            bool clip = !wrap;
-            float gx0 = 0, gy0 = 0;
-            if (clip) { gx0 = r.x - pad; gy0 = r.y - 400; GUI.BeginGroup(new Rect(gx0, gy0, r.width + pad * 2, r.height + 800)); }
+            float k = Mathf.Max(0.01f, GUI.matrix.m00);
+            // whole-number sizes stay pixel-crisp; anything in between is drawn from an enlarged copy
+            float real = sc * k;
+            int up = Mathf.Abs(real - Mathf.Round(real)) < 0.02f && real > 0.9f ? 1 : Mathf.Clamp(Mathf.CeilToInt(real), 2, 6);
+            float cx0 = r.x - pad, cx1 = r.xMax + pad; // single lines are cut off here
             foreach (var line in lines)
             {
-                var b = Bake(f, line, color, outline ?? Color.clear, outline.HasValue);
+                var b = Bake(f, line, color, outline ?? Color.clear, outline.HasValue, up);
                 float w = b.W * sc, h = b.H * sc;
                 float lw = w - pad * 2;
                 float x;
@@ -455,16 +468,22 @@ namespace GKQuestHelper
                     case TextAnchor.UpperRight: case TextAnchor.MiddleRight: case TextAnchor.LowerRight: x = r.width - lw; break;
                     default: x = 0; break;
                 }
-                float sxp = r.x + x - pad - offsetX - gx0;
-                float syp = y - pad - gy0;
+                float sxp = r.x + x - pad - offsetX;
+                float syp = y - pad;
                 // snap to whole screen pixels so the pixel font stays crisp
-                float k = GUI.matrix.m00;
                 sxp = Mathf.Round(sxp * k) / k; syp = Mathf.Round(syp * k) / k;
-                var tr2 = new Rect(sxp, syp, w, h);
-                if (!Defer.Draw(tr2, b.Tex, new Rect(0, 0, 1, 1))) GUI.DrawTexture(tr2, b.Tex);
+                var dst = new Rect(sxp, syp, w, h);
+                var uv = new Rect(0, 0, 1, 1);
+                if (!wrap && (dst.x < cx0 || dst.xMax > cx1))
+                {
+                    float a0 = Mathf.Max(dst.x, cx0), a1 = Mathf.Min(dst.xMax, cx1);
+                    if (a1 <= a0) { y += lh + gap; continue; }
+                    uv = new Rect((a0 - dst.x) / w, 0, (a1 - a0) / w, 1);
+                    dst = new Rect(a0, dst.y, a1 - a0, h);
+                }
+                if (!Defer.Draw(dst, b.Tex, uv)) GUI.DrawTextureWithTexCoords(dst, b.Tex, uv);
                 y += lh + gap;
             }
-            if (clip) GUI.EndGroup();
         }
     }
 }

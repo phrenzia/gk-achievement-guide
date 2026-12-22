@@ -18,6 +18,7 @@ namespace GKQuestHelper
         bool _drag;
         public bool Dragging => _drag;
         string _tip;
+        float _room = 9999; // tallest the panel may be here
         Vector2 _dragOff;
 
         static readonly string[] Tabs = { "Next", "Ongoing", "Route" };
@@ -36,7 +37,12 @@ namespace GKQuestHelper
 
         public void Draw(Snapshot s, Plugin p)
         {
-            float x = p.CfgX.Value, y = p.PanelY;
+            // stay on the screen, also after switching to a smaller resolution
+            float sw = Screen.width / p.UiScale, sh = Screen.height / p.UiScale;
+            float x = Mathf.Clamp(p.CfgX.Value, 0, Mathf.Max(0, sw - W)), y = Mathf.Clamp(p.PanelY, 0, Mathf.Max(0, sh - 60));
+            bool anchored = p.CfgAnchor.Value;
+            _room = Mathf.Max(260, anchored ? sh - y - 6 : sh - 12);
+            if (!p.Folded && LastRect.height > 60) y = Mathf.Max(0, Mathf.Min(y, sh - LastRect.height - 2));
 
             if (p.Folded)
             {
@@ -135,15 +141,21 @@ namespace GKQuestHelper
             float whereH = string.IsNullOrEmpty(where) ? 0 : Ledger.Height(where, tw, 12, FontStyle.Bold);
             // the how-to: the open lines first, a couple of finished ones for context
             var subs = e?.Subs ?? new List<Sub>();
-            var shownSubs = subs.Where(x => !x.Done).Take(7).ToList();
+            var shownSubs = subs.Where(o => !o.Done).Take(7).ToList();
             int doneCount = subs.Count(x => x.Done);
             var nowSub = shownSubs.FirstOrDefault();
             float subDetH = nowSub == null || string.IsNullOrEmpty(nowSub.Detail) ? 0 : Mathf.Min(Ledger.Height(nowSub.Detail, tw - 10, 11), 64);
-            float subsH = subs.Count == 0 ? 0 : 20 + shownSubs.Count * 19 + (doneCount > 0 ? 17 : 0) + (subDetH > 0 ? subDetH + 6 : 0) + 6;
+            float SubsH() => subs.Count == 0 ? 0 : 20 + shownSubs.Count * 19 + (doneCount > 0 ? 17 : 0) + (subDetH > 0 ? subDetH + 6 : 0) + 6;
             var others = s.DoNext.Where(o => o != e).Take(4).ToList();
-            float card = e == null ? 48 : 10 + 16 + 4 + titleH + 8 + (g != null ? 14 : 0) + stepH + 6 + (detH > 0 ? detH + 6 : 0) + (whereH > 0 ? whereH + 6 : 0) + subsH + 4 + 28 + 10;
+            float Card() => e == null ? 48 : 10 + 16 + 4 + titleH + 8 + (g != null ? 14 : 0) + stepH + 6 + (detH > 0 ? detH + 6 : 0) + (whereH > 0 ? whereH + 6 : 0) + SubsH() + 4 + 28 + 10;
             float waitH = s.Waiting.Count > 0 ? 22 : 0;
-            float h = pad + 30 + 6 + card + (others.Count > 0 ? 10 + 20 + others.Count * 24 : 0) + waitH + 24 + pad;
+            float H() => pad + 30 + 6 + Card() + (others.Count > 0 ? 10 + 20 + others.Count * 24 : 0) + waitH + 24 + pad;
+            // on a short screen, list fewer extras instead of running off the bottom (the journal has them all)
+            while (H() > _room && others.Count > 0) others.RemoveAt(others.Count - 1);
+            while (H() > _room && shownSubs.Count > 1) shownSubs.RemoveAt(shownSubs.Count - 1);
+            if (H() > _room) subDetH = 0;
+            if (H() > _room) detH = 0;
+            float card = Card(), h = H();
             var win = new Rect(x, y, W, h);
             Ledger.Window(win);
             float cy = y + pad;
@@ -414,16 +426,17 @@ namespace GKQuestHelper
             if (ev.type == EventType.MouseDown && ev.button == 0 && head.Contains(ev.mousePosition))
             {
                 _drag = true;
-                _dragOff = ev.mousePosition - new Vector2(p.CfgX.Value, p.PanelY);
-                p.CfgY.Value = p.PanelY;
+                _dragOff = ev.mousePosition - LastRect.position; // where it really is, which can differ from the saved spot
+                p.CfgX.Value = LastRect.x;
+                p.CfgY.Value = LastRect.y;
                 p.CfgAnchor.Value = false; // moved by hand: stop following the tracker
                 ev.Use();
             }
             else if (_drag && ev.type == EventType.MouseDrag)
             {
                 var np = ev.mousePosition - _dragOff;
-                p.CfgX.Value = Mathf.Max(0, np.x);
-                p.CfgY.Value = Mathf.Max(0, np.y);
+                p.CfgX.Value = Mathf.Clamp(np.x, 0, Mathf.Max(0, Screen.width / p.UiScale - W));
+                p.CfgY.Value = Mathf.Clamp(np.y, 0, Mathf.Max(0, Screen.height / p.UiScale - 60));
                 ev.Use();
             }
             else if (_drag && ev.rawType == EventType.MouseUp)

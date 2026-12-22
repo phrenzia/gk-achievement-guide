@@ -59,16 +59,24 @@ namespace GKQuestHelper
             const string jt = "Keeper's Journal";
             float jw = Ledger.TextW(jt, 24, FontStyle.Bold) + 8;
             Ledger.Label(new Rect(hx + 14, hy, jw, 42), jt, 24, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
-            float tx = hx + 14 + jw + 18;
+            // the tabs share what is left between the title and the day; long counts shrink the gaps, then the text
+            string day = "Day " + s.Day + "  -  " + Week.SinWords[Week.SinOfDay(s.Day)];
+            float dayW = Ledger.TextW(day, 13, FontStyle.Bold) + 6, closeX = bar.xMax - 108;
+            float tx = hx + 14 + jw + 10, room = closeX - 12 - tx;
+            int ts = 14; float tp = 26;
+            float TabsW() => Tabs.Select((t, i) => Ledger.TextW(t + " " + ListFor(s, i).Count, ts, FontStyle.Bold) + tp + 4).Sum();
+            if (TabsW() + dayW + 10 > room) tp = 14;
+            if (TabsW() + dayW + 10 > room) { day = "Day " + s.Day; dayW = Ledger.TextW(day, 13, FontStyle.Bold) + 6; }
+            while (TabsW() + dayW + 10 > room && ts > 9) ts--;
             for (int i = 0; i < Tabs.Length; i++)
             {
                 var label = Tabs[i] + " " + ListFor(s, i).Count;
-                float w = Ledger.TextW(label, 14, FontStyle.Bold) + 26;
-                if (Ledger.Tab(new Rect(tx, hy + 5, w, 32), label, Tab == i, 14))
+                float w = Ledger.TextW(label, ts, FontStyle.Bold) + tp;
+                if (Ledger.Tab(new Rect(tx, hy + 5, w, 32), label, Tab == i, ts))
                 { Tab = i; SelId = null; _calSel = null; _listScroll = Vector2.zero; }
                 tx += w + 4;
             }
-            Ledger.Label(new Rect(bar.xMax - 290, hy, 170, 42), "Day " + s.Day + "  -  " + Week.SinWords[Week.SinOfDay(s.Day)], 13, Ledger.Hex("F1E2C2"), FontStyle.Bold, TextAnchor.MiddleRight);
+            Ledger.Label(new Rect(closeX - 12 - dayW, hy, dayW, 42), day, 13, Ledger.Hex("F1E2C2"), FontStyle.Bold, TextAnchor.MiddleRight);
             if (Ledger.Button(new Rect(bar.xMax - 108, hy + 6, 100, 30), "Close (" + p.CfgJournalKey.Value + ")", Ledger.Red, Ledger.Text, 13)) Open = false;
 
             var list = ListFor(s, Tab);

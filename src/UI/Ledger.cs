@@ -474,7 +474,7 @@ namespace GKQuestHelper
 
         static string Ellipsize(string text, float width, int size, FontStyle fs)
         {
-            string key = size + "|" + fs + "|" + (int)width + "|" + GameArt.FontsReady + "|" + GameArt.FontPx(size, GameArt.Face.Regular) + "|" + text;
+            string key = size + "|" + fs + "|" + (int)width + "|" + GameArt.FontsReady + "|" + GameArt.Scale(size, GameArt.Face.Regular) + "|" + text;
             if (Ellipses.TryGetValue(key, out var cached)) return cached;
             int lo = 0, hi = text.Length;
             while (lo < hi)
@@ -494,9 +494,16 @@ namespace GKQuestHelper
             if (string.IsNullOrEmpty(tip)) return;
             float w = TextW(tip, 12, FontStyle.Bold);
             var m = Event.current.mousePosition;
-            var r = new Rect(m.x + 14, m.y + 16, w + 18, 24);
+            var gm = GUI.matrix;
+            float right = (Screen.width - gm.m03) / gm.m00, bottom = (Screen.height - gm.m13) / gm.m11;
+            bool wrap = w > 420; // long ones flow over several lines
+            if (wrap) w = 420;
+            var r = new Rect(m.x + 14, m.y + 16, w + 18, wrap ? Height(tip, w, 12, FontStyle.Bold) + 14 : 24);
+            if (r.xMax > right - 2) r.x = Mathf.Max(2, right - r.width - 2);
+            if (r.yMax > bottom - 2) r.y = m.y - r.height - 6;
             if (!GameArt.Sliced(r, "button_border", 3, 3, 3, 3)) { Fill(r, Edge); Fill(new Rect(r.x + 1, r.y + 1, r.width - 2, r.height - 2), Dark); }
-            Label(r, tip, 12, Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+            if (wrap) Label(new Rect(r.x + 9, r.y + 7, w, r.height - 14), tip, 12, Text, FontStyle.Bold, TextAnchor.UpperLeft, true);
+            else Label(r, tip, 12, Text, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
 
         public static float ChipH(int size = 11) => Mathf.Max(size + 8, LineH(size, FontStyle.Bold) + 8);

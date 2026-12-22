@@ -22,7 +22,7 @@ namespace GKQuestHelper
         public ConfigEntry<float> CfgGap;
         public float UiScale = 1f;
 
-        /// <summary>Panel top in virtual (1080p) units: under the tracker when anchored, else the saved Y.</summary>
+        /// <summary>Panel top in panel units (screen pixels up to 1440p): under the tracker when anchored, else the saved Y.</summary>
         public float PanelY
         {
             get
@@ -186,7 +186,7 @@ namespace GKQuestHelper
             bool recording = false;
             try
             {
-                float ui = Screen.height / 1080f * Mathf.Max(0.5f, CfgScale.Value);
+                float ui = GameArt.UiK * Mathf.Max(0.5f, CfgScale.Value);
                 UiScale = ui;
 
                 bool menus = false;
@@ -200,11 +200,12 @@ namespace GKQuestHelper
                     // the journal is our own window you opened on purpose: it stays on top
                     Defer.Clear();
                     float js = Mathf.Min(Screen.width / Journal.VW, Screen.height / Journal.VH) * Mathf.Min(1f, Mathf.Max(0.5f, CfgScale.Value));
-                    float ox = (Screen.width - Journal.VW * js) / 2f, oy = (Screen.height - Journal.VH * js) / 2f;
+                    float ox = Mathf.Round((Screen.width - Journal.VW * js) / 2f), oy = Mathf.Round((Screen.height - Journal.VH * js) / 2f);
                     GUI.matrix = Matrix4x4.TRS(new Vector3(ox, oy, 0), Quaternion.identity, new Vector3(js, js, 1));
                     GameArt.TextBoost = 1.5f; // the journal is a big window: text at the game's own 2x like its windows
+                    GameArt.RefK = 1080f / Journal.VH;
                     try { _journal.Draw(Snap, this); }
-                    finally { GameArt.TextBoost = 1f; }
+                    finally { GameArt.TextBoost = 1f; GameArt.RefK = 0f; }
                     return;
                 }
 
@@ -221,6 +222,7 @@ namespace GKQuestHelper
                 if (!Hidden)
                 {
                     GUI.matrix = Matrix4x4.Scale(new Vector3(ui, ui, 1));
+                    GameArt.RefK = 1f;
                     _overlay.Draw(Snap, this);
                     if (recording)
                     {
@@ -234,6 +236,7 @@ namespace GKQuestHelper
             finally
             {
                 GUI.matrix = oldMatrix;
+                GameArt.RefK = 0f;
                 if (recording) Defer.End();
             }
         }
@@ -243,6 +246,9 @@ namespace GKQuestHelper
             if (_toast == null || Time.unscaledTime > _toastUntil) return;
             float x = _overlay.LastRect.xMax + 12, y = _overlay.LastRect.y;
             float w = 320, h = string.IsNullOrEmpty(_toastSub) ? 50 : 70;
+            float sw = Screen.width / UiScale, sh = Screen.height / UiScale;
+            if (x + w > sw - 4) x = _overlay.LastRect.x - w - 12; // panel dragged to the right: show it on the left
+            x = Mathf.Clamp(x, 4, Mathf.Max(4, sw - w - 4)); y = Mathf.Clamp(y, 4, Mathf.Max(4, sh - h - 4));
             float pad = Mathf.Max(12f, Ledger.Margin + 4f);
             Ledger.Window(new Rect(x, y, w, h));
             Ledger.Label(new Rect(x + pad, y + pad - 2, w - pad * 2, 22), _toast, 14, Ledger.Yellow, FontStyle.Bold, TextAnchor.MiddleLeft);
