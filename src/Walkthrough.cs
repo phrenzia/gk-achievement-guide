@@ -40,6 +40,7 @@ namespace GKQuestHelper
         public Dictionary<string, KnownNPC.TaskState.State> Tasks = new Dictionary<string, KnownNPC.TaskState.State>();
         readonly Dictionary<string, KnownNPC.TaskState.State> _bareTasks = new Dictionary<string, KnownNPC.TaskState.State>();
         public HashSet<string> Npcs = new HashSet<string>(), Techs, Crafts, Zones, Phrases, OneTime;
+        public HashSet<string> Said = new HashSet<string>();   // dialogue lines you've already used
         public HashSet<string> QuestsDone = new HashSet<string>(), QuestsOn = new HashSet<string>();
         public int Day;
         readonly Dictionary<string, bool> _objCache = new Dictionary<string, bool>();
@@ -67,6 +68,7 @@ namespace GKQuestHelper
             c.Crafts = new HashSet<string>(save.unlocked_crafts);
             c.Zones = new HashSet<string>(save.known_world_zones);
             c.Phrases = new HashSet<string>(save.unlocked_phrases);
+            c.Said = new HashSet<string>(save.black_list_of_phrases);
             c.OneTime = new HashSet<string>(save.completed_one_time_crafts);
             try
             {
@@ -88,7 +90,7 @@ namespace GKQuestHelper
         /// <summary>
         /// Terms joined by '&amp;' (and) and '|' (or, lower precedence); '!' negates a term.
         /// ach:ID  task:NPC/TASK (complete)  taskon:TASK (open)  taskseen:TASK (open or complete)  tech:ID  craft:ID
-        /// zone:ID  phrase:ID  quest:ID  queston:ID  met:NPC  obj:OBJ_ID (exists in the world)  item:ID>=N  day>=N
+        /// zone:ID  phrase:ID (line opened)  said:ID (line used)  quest:ID  queston:ID  met:NPC  obj:OBJ_ID (exists in the world)  item:ID>=N  day>=N
         /// zoneq:ZONE>=N (the zone's score)  onetime:ID  param:OBJ_ID/NAME>=N (a counter the game keeps on that object)  manual (ticked by you)  true / false
         /// </summary>
         public bool Eval(string cond, string manualKey = null)
@@ -141,6 +143,7 @@ namespace GKQuestHelper
                     case "craft": return Crafts.Contains(v);
                     case "zone": return Zones.Contains(v);
                     case "phrase": return Phrases.Contains(v);
+                    case "said": return Said.Contains(v);
                     case "quest": return QuestsDone.Contains(v);
                     case "queston": return QuestsOn.Contains(v);
                     case "met": return Npcs.Contains(v);
@@ -153,7 +156,8 @@ namespace GKQuestHelper
                         {
                             var p = v.Split(new[] { ">=" }, StringSplitOptions.None);
                             int slash = p[0].IndexOf('/');
-                            var o = WorldMap.GetWorldGameObjectByObjId(p[0].Substring(0, slash), true);
+                            var id = p[0].Substring(0, slash);
+                            var o = id == "player" ? MainGame.me.player : WorldMap.GetWorldGameObjectByObjId(id, true);
                             return o != null && o.GetParamInt(p[0].Substring(slash + 1)) >= int.Parse(p[1]);
                         }
                     case "zoneq":
@@ -179,7 +183,7 @@ namespace GKQuestHelper
     public static class Walkthrough
     {
         /// <summary>Goals whose steps were renumbered: ticks saved under the old numbers no longer fit them.</summary>
-        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book", "gc_vampire", "gc_camp2", "darkorgans", "father", "family", "song", "mill", "portal" };
+        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book", "gc_vampire", "gc_camp2", "darkorgans", "father", "family", "song", "mill", "portal", "gc_memory", "bss_therapy1", "bss_therapy2", "bss_therapy3", "bss_village", "bss_smiler", "fame", "brothers" };
 
         public static string ManualKey(Goal g, int i) => (Renumbered.Contains(g.Id) ? "step2:" : "step:") + g.Id + ":" + i;
 
@@ -422,6 +426,13 @@ namespace GKQuestHelper
             if (!open) { e.Badge = "locked"; e.Sub = "Opens: " + (g.UnlockHint ?? "later in the story"); e.Progress = -1f; e.NoWalk = true; return e; }
 
             var now = g.Steps.Length > 0 ? g.Steps[cur] : null;
+            string needRel = null;
+            if (now != null)
+            {
+                now = WithTalk(now, c, out needRel);
+                if (now != g.Steps[cur] && cur < e.Steps.Count)
+                    e.Steps[cur] = new Step(now.Text, false) { Detail = string.Join("\n", new[] { Where(now, today), now.Detail }.Where(x => !string.IsNullOrEmpty(x))), NpcId = NpcOf(now.Target), DueDay = now.Sin > 0 ? Week.NextDayWithSin(today, now.Sin) : e.Steps[cur].DueDay };
+            }
             e.Badge = "step " + (cur + 1) + "/" + g.Steps.Length;
             e.Progress = g.Steps.Length == 0 ? -1f : cur / (float)g.Steps.Length;
             string liveA = null, liveB = null;
@@ -456,6 +467,7 @@ namespace GKQuestHelper
                         ? "Not given yet: " + Text.LOr(npc, Text.Humanize(npc)) + " asks for this later in the story"
                         : "Opens later in the story");
                 }
+                else if (needRel != null) e.Waiting = needRel;
                 else if (sin > 0 && e.DueDay != today)
                     e.Waiting = "Only on " + Week.NameOfSin(sin) + " (" + Week.RelDays(e.DueDay, today) + ")";
                 else if (now.Night && !IsNight())
@@ -483,6 +495,41 @@ namespace GKQuestHelper
             }
             if (e.Why.Length == 0) e.Why = Earns(g, e);
             return e;
+        }
+
+        /// <summary>
+        /// Names the exact line to pick. When you don't have that line yet but an earlier talk opens the way to it, the step
+        /// becomes that talk, so the guide never sends you to someone who has nothing to say.
+        /// </summary>
+        static GStep WithTalk(GStep st, Ctx c, out string needRel)
+        {
+            needRel = null;
+            var line = Lines.Next(st, c, out bool direct);
+            if (line == null) return st;
+            string say = Lines.Say(line), who = Lines.Who(line);
+            bool same = NpcOf(st.Target) == line.Npc || st.Target == line.Npc;
+            int have = Lines.Relation(line.Npc);
+            if (line.Rel > 0 && have >= 0 && have < line.Rel)
+                needRel = who + " only answers " + say + " at relationship " + line.Rel + " (you have " + have + "): finish other tasks for them first";
+            var target = line.Npc.StartsWith("npc_") ? "npc:" + line.Npc : line.Npc;
+            var place = same ? st.Where : AchievementRoute.Goals.SelectMany(g => g.Steps).FirstOrDefault(x => x.Target == target && !string.IsNullOrEmpty(x.Where))?.Where;
+            if (direct)
+            {
+                bool named = (st.Text + st.Detail).Replace("\u2019", "'").Contains(say.Trim('\''));
+                if (same && named) return st;
+                return new GStep
+                {
+                    Text = st.Text, Done = st.Done, Target = target, Where = place, How = st.How, Avail = "true", Night = st.Night, WaitText = st.WaitText,
+                    Sin = same ? st.Sin : 0,
+                    Detail = (named ? "" : (same ? "Pick " : "Talk to " + who + " and pick ") + say + ".") + (string.IsNullOrEmpty(st.Detail) ? "" : (named ? "" : "\n") + st.Detail),
+                };
+            }
+            return new GStep
+            {
+                Text = "Talk to " + who + ": pick " + say, Done = st.Done, Target = target, Where = place, Avail = "true",
+                Night = line.Npc == "npc_hunchback",
+                Detail = "This has to come first. It leads to: " + st.Text,
+            };
         }
 
         static string Earns(Goal g, Entry e) => g.Ach.Length > 0 ? "Earns: " + e.Reward + "." : g.Purpose ?? "Moves the story on.";
