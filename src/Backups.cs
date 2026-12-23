@@ -18,7 +18,7 @@ namespace GKQuestHelper
         static readonly string[][] Risky =
         {
             new[] { "betray", "phrase:@inquisitor_evidence | ach:betray_gerry" },
-            new[] { "gc_golems", "ach:dlc_refugees_s28 | ach:dlc_refugees_city_3_fin" },
+            new[] { "gc_golems", "ach:dlc_refugees_s28 | ach:dlc_refugees_s37" },
             new[] { "gc_ending", "ach:dlc_refugees_s40 | taskseen:dlc_refugees_s_ev_61_koukol" },
             new[] { "bss_smiler", "task:dlc_souls_s44 | ach:dlc_souls_s_s_46" },
             new[] { "portal", "ach:hidden_portal" },
