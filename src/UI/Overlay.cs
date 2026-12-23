@@ -16,10 +16,12 @@ namespace GKQuestHelper
         public int Page;
         public Rect LastRect; // in virtual units, for mouse-over checks
         bool _drag;
-        public bool Dragging => _drag;
+        public bool Holding => _pressed || _drag; // the title is held: the panel keeps the mouse until it is let go
         string _tip;
         float _room = 9999; // tallest the panel may be here
-        Vector2 _dragOff;
+        bool _pressed;           // the title is held down, but the mouse hasn't moved far enough to count as a drag yet
+        Vector2 _dragOff, _pressAt;
+        const float DragStart = 8f, SnapRange = 40f;
 
         static readonly string[] Tabs = { "Next", "Ongoing", "Route" };
 
@@ -37,12 +39,16 @@ namespace GKQuestHelper
 
         public void Draw(Snapshot s, Plugin p)
         {
+            if (_pressed && Event.current.type == EventType.Layout && !Input.GetMouseButton(0)) _pressed = _drag = false; // let go while the panel was hidden
             // stay on the screen, also after switching to a smaller resolution
             float sw = Screen.width / p.UiScale, sh = Screen.height / p.UiScale;
             float x = Mathf.Clamp(p.CfgX.Value, 0, Mathf.Max(0, sw - W)), y = Mathf.Clamp(p.PanelY, 0, Mathf.Max(0, sh - 60));
-            bool anchored = p.CfgAnchor.Value;
-            _room = Mathf.Max(260, anchored ? sh - y - 6 : sh - 12);
-            if (!p.Folded && LastRect.height > 60) y = Mathf.Max(0, Mathf.Min(y, sh - LastRect.height - 2));
+            // under the day tracker the panel never goes higher than the tracker's bottom edge, wherever it was dropped
+            float limit = p.TopLimit(x);
+            if (!p.CfgAnchor.Value && !_drag && p.OverTracker(x) && p.CfgY.Value < limit + SnapRange) p.CfgAnchor.Value = true; // dropped back in its place
+            y = Mathf.Max(y, Mathf.Min(limit, Mathf.Max(0, sh - 60)));
+            _room = Mathf.Max(260, sh - (p.CfgAnchor.Value ? y : limit) - 6);
+            if (!p.Folded && LastRect.height > 60) y = Mathf.Max(limit, Mathf.Min(y, sh - LastRect.height - 2));
 
             if (p.Folded)
             {
@@ -425,11 +431,21 @@ namespace GKQuestHelper
             var ev = Event.current;
             if (ev.type == EventType.MouseDown && ev.button == 0 && head.Contains(ev.mousePosition))
             {
-                _drag = true;
+                // a plain click changes nothing: the panel only moves once the mouse has really dragged it
+                _pressed = true;
+                _pressAt = ev.mousePosition;
                 _dragOff = ev.mousePosition - LastRect.position; // where it really is, which can differ from the saved spot
-                p.CfgX.Value = LastRect.x;
-                p.CfgY.Value = LastRect.y;
-                p.CfgAnchor.Value = false; // moved by hand: stop following the tracker
+                ev.Use();
+            }
+            else if (_pressed && !_drag && ev.type == EventType.MouseDrag)
+            {
+                if ((ev.mousePosition - _pressAt).magnitude >= DragStart)
+                {
+                    _drag = true;
+                    p.CfgX.Value = LastRect.x;
+                    p.CfgY.Value = LastRect.y;
+                    p.CfgAnchor.Value = false; // moved by hand: stop following the tracker
+                }
                 ev.Use();
             }
             else if (_drag && ev.type == EventType.MouseDrag)
@@ -439,8 +455,10 @@ namespace GKQuestHelper
                 p.CfgY.Value = Mathf.Clamp(np.y, 0, Mathf.Max(0, Screen.height / p.UiScale - 60));
                 ev.Use();
             }
-            else if (_drag && ev.rawType == EventType.MouseUp)
+            else if (_pressed && ev.rawType == EventType.MouseUp)
             {
+                _pressed = false;
+                if (!_drag) return;
                 _drag = false;
                 p.Config.Save();
             }

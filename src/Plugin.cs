@@ -56,7 +56,7 @@ namespace GKQuestHelper
             CfgEnabled = Config.Bind("General", "Enabled", true, "Turn the whole helper on or off.");
             CfgX = Config.Bind("Overlay", "X", 14f, "Left edge of the quest panel (in 1080p pixels). You can also drag the panel by its title.");
             CfgY = Config.Bind("Overlay", "Y", 200f, "Top edge of the quest panel (in 1080p pixels). Only used when AnchorUnderDayTracker is off.");
-            CfgAnchor = Config.Bind("Overlay", "AnchorUnderDayTracker", true, "Keep the panel just under the game's day-tracker circle at any resolution. Dragging the panel turns this off; set it back to true to re-anchor.");
+            CfgAnchor = Config.Bind("Overlay", "AnchorUnderDayTracker", true, "Keep the panel just under the game's day-tracker circle at any resolution. Dragging the panel away turns this off; dropping it back under the circle turns it on again.");
             CfgGap = Config.Bind("Overlay", "GapUnderDayTracker", 10f, "Space between the day tracker and the panel (in 1080p pixels).");
             CfgScale = Config.Bind("Overlay", "Scale", 1f, "Size of the overlay and journal (1 = normal).");
             CfgShowDoNext = Config.Bind("Overlay", "ShowDoNext", true, "Show the Do Next (progression) panel under the quests.");
@@ -125,6 +125,15 @@ namespace GKQuestHelper
 
         /// <summary>Bottom edge of the game's day-tracker circle in screen pixels (GUI y-down), or -1.</summary>
         public float TrackerBottom = -1;
+        /// <summary>Right edge of the day tracker in screen pixels, measured together with its bottom.</summary>
+        public float TrackerRight;
+        float _rawRight;
+
+        /// <summary>The highest the panel may sit at this x (panel units): just under the day tracker where it is above the panel, else the screen's top.</summary>
+        public float TopLimit(float x)
+            => OverTracker(x) ? TrackerBottom / UiScale + CfgGap.Value : 0f;
+
+        public bool OverTracker(float x) => TrackerBottom > 0 && UiScale > 0 && x < TrackerRight / UiScale;
         float _nextSlowLog;
         float _nextTrackerCheck;
 
@@ -142,7 +151,7 @@ namespace GKQuestHelper
             if (!calm && !screenChanged && TrackerBottom > 0) return;
             float raw = MeasureTrackerRaw();
             if (raw <= 0) { if (screenChanged) TrackerBottom = -1; return; }
-            if (TrackerBottom <= 0 || screenChanged || Mathf.Abs(raw - _lastRaw) < 0.5f) TrackerBottom = raw;
+            if (TrackerBottom <= 0 || screenChanged || Mathf.Abs(raw - _lastRaw) < 0.5f) { TrackerBottom = raw; TrackerRight = _rawRight; }
             _lastRaw = raw;
         }
 
@@ -162,7 +171,7 @@ namespace GKQuestHelper
                 if (hud.sin_icons != null)
                     foreach (var icon in hud.sin_icons)
                         if (icon != null) widgets.AddRange(icon.GetComponentsInChildren<UIWidget>(false));
-                float lowest = float.MaxValue;
+                float lowest = float.MaxValue, right = 0;
                 foreach (var w in widgets)
                 {
                     if (w == null || w == hud.sin_glow || !w.gameObject.activeInHierarchy || w.alpha <= 0.01f) continue;
@@ -170,8 +179,10 @@ namespace GKQuestHelper
                     {
                         var sp = cam.WorldToScreenPoint(c);
                         if (sp.y < lowest) lowest = sp.y; // screen y is bottom-up
+                        if (sp.x > right) right = sp.x;
                     }
                 }
+                _rawRight = right;
                 bottom = lowest == float.MaxValue ? -1 : Screen.height - lowest;
             }
             catch (Exception e) { bottom = -1; Log.LogDebug("tracker measure: " + e.Message); }
@@ -214,7 +225,7 @@ namespace GKQuestHelper
                 var ev = Event.current;
                 if (ev.type == EventType.Repaint) recording = CfgBehindGameUi.Value && Defer.Begin();
                 // a click on a game bubble or window that covers the panel belongs to the game
-                bool gameTakesMouse = CfgBehindGameUi.Value && (ev.isMouse || ev.type == EventType.ScrollWheel) && !_overlay.Dragging && Defer.MouseOverGameUi;
+                bool gameTakesMouse = CfgBehindGameUi.Value && (ev.isMouse || ev.type == EventType.ScrollWheel) && !_overlay.Holding && Defer.MouseOverGameUi;
                 if (gameTakesMouse) return;
 
                 // arrow + glow live in the world, so they use real screen pixels

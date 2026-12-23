@@ -13,7 +13,7 @@ A BepInEx 5 plugin that walks you through every achievement step by step, with a
 | **J** | Opens / closes the full Keeper's Journal (Esc also closes it) |
 | **G** | Shows / hides the direction arrow and glow |
 | **F6** | Folds the overlay to one line, then hides it, then shows it again |
-| Drag the "Achievement Guide" title | Moves the panel (position is saved) |
+| Drag the "Achievement Guide" title | Moves the panel (position is saved). Drop it back under the day circle to pin it there again |
 
 * **Achievement Guide** (the overlay panel): walks you through every achievement (base game, Stranger Sins, Game of Crone, Better Save Soul) one concrete step at a time, like a quest addon. It shows the goal you're on, the one thing to do now, where to go and on which day, and a pip per step. The trail and glow point at that step's place automatically. When an NPC is away or indoors, the trail goes to where they turn up or the building's entrance.
 * **Steps tick themselves off** from your save: NPC tasks, achievements, buildings, research and items. Gerry's 17 artifacts each have their own steps, with where to dig or who to ask, what's missing for the next tavern event, and whether Gerry will take the artifact yet. Other long chains show the game's own current task for that NPC. If a step can't be detected (buying something, for instance), press **Step done**; **<** undoes that.
