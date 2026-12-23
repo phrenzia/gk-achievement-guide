@@ -89,7 +89,7 @@ namespace GKQuestHelper
         /// Terms joined by '&amp;' (and) and '|' (or, lower precedence); '!' negates a term.
         /// ach:ID  task:NPC/TASK (complete)  taskon:TASK (open)  taskseen:TASK (open or complete)  tech:ID  craft:ID
         /// zone:ID  phrase:ID  quest:ID  queston:ID  met:NPC  obj:OBJ_ID (exists in the world)  item:ID>=N  day>=N
-        /// zoneq:ZONE>=N (the zone's score)  onetime:ID  manual (ticked by you)  true / false
+        /// zoneq:ZONE>=N (the zone's score)  onetime:ID  param:OBJ_ID/NAME>=N (a counter the game keeps on that object)  manual (ticked by you)  true / false
         /// </summary>
         public bool Eval(string cond, string manualKey = null)
         {
@@ -149,6 +149,13 @@ namespace GKQuestHelper
                         if (!_objCache.TryGetValue(v, out var has))
                             _objCache[v] = has = (WorldMap.GetWorldGameObjectsByObjId(v)?.Any(o => o != null && !o.is_removed) ?? false);
                         return has;
+                    case "param":
+                        {
+                            var p = v.Split(new[] { ">=" }, StringSplitOptions.None);
+                            int slash = p[0].IndexOf('/');
+                            var o = WorldMap.GetWorldGameObjectByObjId(p[0].Substring(0, slash), true);
+                            return o != null && o.GetParamInt(p[0].Substring(slash + 1)) >= int.Parse(p[1]);
+                        }
                     case "zoneq":
                         {
                             var p = v.Split(new[] { ">=" }, StringSplitOptions.None);
@@ -172,7 +179,7 @@ namespace GKQuestHelper
     public static class Walkthrough
     {
         /// <summary>Goals whose steps were renumbered: ticks saved under the old numbers no longer fit them.</summary>
-        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book", "gc_vampire", "gc_camp2" };
+        static readonly HashSet<string> Renumbered = new HashSet<string> { "shrine", "church1", "witchhill", "book", "gc_vampire", "gc_camp2", "darkorgans", "father", "family", "song", "mill", "portal" };
 
         public static string ManualKey(Goal g, int i) => (Renumbered.Contains(g.Id) ? "step2:" : "step:") + g.Id + ":" + i;
 
@@ -322,6 +329,7 @@ namespace GKQuestHelper
             { "actress_necklace", "The Necklace turns up at the end of the Astrologer's story: nothing to do for it yet" },
             { "player_main", "The ending of the game: the portal on Witch Hill" },
             { "player_portal", "Needs the six magical items: the last part of the story" },
+            { "player_laser", "Needs the six magical items: the last part of the story" },
         };
 
         static IEnumerable<string> TaskIds(string cond)
@@ -444,7 +452,7 @@ namespace GKQuestHelper
                 if (!c.Eval(AvailOf(now)))
                 {
                     var npc = NpcOf(now.Target);
-                    e.Waiting = now.WaitText ?? (npc != null
+                    e.Waiting = Weeks(now.WaitText) ?? (npc != null
                         ? "Not given yet: " + Text.LOr(npc, Text.Humanize(npc)) + " asks for this later in the story"
                         : "Opens later in the story");
                 }
@@ -501,6 +509,15 @@ namespace GKQuestHelper
             if (st.Sin > 0) return st.Sin;
             var npc = NpcOf(st.Target);
             return npc != null && Schedule.IsWeeklyVisitor(npc) ? (Schedule.For(npc)?.Sin ?? 0) : 0;
+        }
+
+        /// <summary>Fills "{weeks}" with how many more visits the Inquisitor's own counter needs (see "darkorgans").</summary>
+        static string Weeks(string text)
+        {
+            if (text == null || !text.Contains("{weeks}")) return text;
+            int seen = WorldMap.GetWorldGameObjectByObjId("npc_inquisitor", true)?.GetParamInt("do_count_weeks_after_first_tasty") ?? 0;
+            int left = Math.Max(1, 4 - Math.Max(1, seen));
+            return text.Replace("{weeks}", left == 1 ? "on his next visit" : "in " + left + " weekly visits");
         }
 
         static bool IsNight()

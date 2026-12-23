@@ -175,12 +175,17 @@ namespace GKQuestHelper
 
             G("burgers", "Not a hot dog", "The Inquisitor", Base, A("burger_seller"), "taskseen:inquisitor_tent | ach:burger_seller", "the Inquisitor asks for a snack tent", null,
                 St("Build the Buffet tent on Witch Hill", "task:inquisitor_tent | ach:burger_seller", WitchHill, "Witch Hill", how: "craft:place_tent_and_stall"),
-                St("Make 10 Beers and 5 Burgers", "task:inquisitor_snaks | ach:burger_seller", Kitchen, null, "Onion seeds from the Farmer, hops seeds from the Miller; hops only grow at the vineyard.",
-                    how: "item:cup_beer x10; item:meal:burger x5"),
-                St("Sell burgers at the next burning on Witch Hill", "ach:burger_seller", WitchHill, "Witch Hill", sin: 2)),
+                St("Serve 10 gold-star Beers and 5 gold-star Burgers at the Buffet", "param:vendor_stall/beer_active>=1 & param:vendor_stall/burgers_active>=1 | ach:burger_seller", "vendor_stall", "Buffet, Witch Hill",
+                    "Only gold-star ones are accepted. Onion seeds from the Farmer, hops seeds from the Miller; hops only grow at the vineyard.",
+                    how: "[!param:vendor_stall/beer_active>=1] item:cup_beer:3 x10; [!param:vendor_stall/burgers_active>=1] item:meal:burger:3 x5", avail: "task:inquisitor_tent"),
+                St("Tell the Inquisitor 'Everything is ready for the next burning.'", "ach:burger_seller", "npc:npc_inquisitor", "Witch Hill",
+                    "This burning also starts the wait for his next story step, which Snake's Dark Heart depends on.", sin: 2)),
 
-            G("darkorgans", "Match 3", "The Inquisitor", Base, A("all_darkparts"), "taskseen:inquisitor_evidence | ach:all_darkparts", "the Inquisitor asks for evidence of a cult", null,
-                St("Harvest three dark organs from corpses on the morgue table", "task:inquisitor_evidence | ach:all_darkparts", Morgue, "Morgue", "Dark organs show as black body parts; you need the matching research to take them out."),
+            // the week counter lives on the Inquisitor: 1 at the first burning with food, +1 each visit, and at 4 he brings up the dark organs
+            G("darkorgans", "Match 3", "The Inquisitor", Base, A("all_darkparts"), "ach:burger_seller | taskseen:inquisitor_evidence | ach:all_darkparts", "after the burning with beer and burgers", null,
+                St("Hear the Inquisitor out about the dark magic", "taskseen:inquisitor_evidence | ach:all_darkparts", "npc:npc_inquisitor", "Witch Hill",
+                    "He asks for three dark organs and teaches you to take them out of corpses.", avail: "param:npc_inquisitor/do_count_weeks_after_first_tasty>=4", wait: "The Inquisitor brings this up {weeks}"),
+                St("Harvest three dark organs from corpses on the morgue table", "task:inquisitor_evidence | ach:all_darkparts", Morgue, "Morgue", "A Dark Heart, a Dark Brain and a Dark Intestine. They show as black body parts. Snake needs a Dark Heart too."),
                 St("Give them to the Inquisitor", "ach:all_darkparts", "npc:npc_inquisitor", "Witch Hill")),
 
             G("betray", "He trusted you...", "The Inquisitor", Base, A("betray_gerry"), "ach:all_darkparts", "after you give the Inquisitor the dark organs",
@@ -228,8 +233,10 @@ namespace GKQuestHelper
                 St("Get a Damask Sword (Koukol at the Mountain Fort, at night, 150 silver) and show it to Snake", "task:snake_sword | ach:hidden_imyourfather", "npc:npc_hunchback", "Koukol, Mountain Fort at night", night: true),
                 St("Return to the Dark Church", "task:snake_back | ach:hidden_imyourfather", "npc:npc_cultist"),
                 St("Bring a Golden Apple from dungeon level 15", "task:snake_aple | ach:hidden_imyourfather", Dungeon),
-                St("Bring a Dark Heart for the ritual", "task:snake_dark | ach:hidden_imyourfather", "npc:npc_cultist"),
-                St("Keep helping Snake: @live:npc_cultist", "ach:hidden_imyourfather", "npc:npc_cultist", avail: "task:snake_dark")),
+                St("Get a Dark Heart from a corpse on the morgue table", "item:heart_dark>=1 | task:snake_dark | ach:hidden_imyourfather", Morgue, "Morgue", "Dark organs show as black body parts.",
+                    avail: "taskseen:inquisitor_evidence", wait: "The Inquisitor teaches you this about three weeks after a burning with beer and burgers: do 'Not a hot dog' first"),
+                St("Give Snake the Dark Heart and watch his ritual", "ach:hidden_imyourfather", "npc:npc_cultist", "Church Cellar",
+                    "You get the Endless Notebook and the Eternal Burning Coal for the portal.", avail: "taskseen:snake_dark")),
 
             G("hunter", "Side quest", "Snake", Base, A("kill_witcher"), "taskseen:snake_trap | ach:kill_witcher", "after Snake's sword ritual, a vampire hunter comes for him", null,
                 St("Bring a wooden plank to Snake's trap near Witch Hill and deal with the Vampire Hunter", "ach:kill_witcher", WitchHill, "Near Witch Hill", how: "item:wooden_plank x1")),
@@ -251,12 +258,17 @@ namespace GKQuestHelper
                 St("Give the gold-star book to the Astrologer", "task:astrologer_gbook | ach:astro_book", "npc:npc_astrologer", "Lighthouse")),
 
             G("family", "Prodigal father", "The Astrologer", Base, A("hidden_act_astro"), "taskseen:astrologer_baron | ach:hidden_act_astro", "later in the Astrologer's story", null,
-                St("Ask the Gypsy Baron what he knows about Esmeralda and her child", "task:astrologer_baron", "npc:npc_gypsy", "Gypsy camp"),
+                St("Ask the Gypsy Baron about Esmeralda", "taskseen:baron_help | ach:hidden_act_astro", "npc:npc_gypsy", "Gypsy camp", avail: "taskseen:astrologer_baron"),
                 St("Ask the Inquisitor to release the gypsy woman", "task:baron_help", "npc:npc_inquisitor", "Witch Hill"),
-                St("Find out what Ms Charm knows about her father", "task:astrologer_daghter", "npc:npc_actress", "Dead Horse tavern"),
-                St("Help the Astrologer earn Ms Charm's forgiveness", "task:astrologer_help", "npc:npc_astrologer"),
-                St("Offer to help Ms Charm free Vagner", "task:astrologer_find_help", "npc:npc_actress"),
-                St("Keep going with the Astrologer: @live:npc_astrologer", "ach:hidden_act_astro", "npc:npc_astrologer", avail: "task:astrologer_find_help")),
+                St("Go back to the Gypsy Baron: 'So tell me about Esmeralda...'", "phrase:@astrologer_charm | task:astrologer_baron", "npc:npc_gypsy", "Gypsy camp", avail: "task:baron_help"),
+                St("Tell the Astrologer about Esmeralda's child", "task:astrologer_baron", "npc:npc_astrologer", "Lighthouse", "Use 'About Esmeralda's child...'.", avail: "phrase:@astrologer_charm"),
+                St("Ask Ms Charm about her father", "phrase:@astrologer_charm_no | task:astrologer_daghter", "npc:npc_actress", "Dead Horse tavern", "Use 'About your father...'.", avail: "phrase:@actress_father"),
+                St("Tell the Astrologer how Ms Charm took it", "task:astrologer_daghter", "npc:npc_astrologer", "Lighthouse", "Use 'Tell him about Ms Charm.'", avail: "phrase:@astrologer_charm_no"),
+                St("Tell the Astrologer that Ms Charm needs help", "task:astrologer_find_help | task:astrologer_help", "npc:npc_astrologer", "Lighthouse", avail: "phrase:@astrologer_charm_know",
+                    wait: "Ms Charm asks for help once she has her song: do 'Ideal song' first"),
+                St("Get the royal expedition ready: @live:npc_astrologer", "phrase:@astrologer_last_0 | task:astrologer_aristocrat | ach:hidden_act_astro", "npc:npc_astrologer", "Lighthouse",
+                    "He needs a silver-star book, a gold-star book and Aristocrat Papers.", avail: "task:astrologer_find_help"),
+                St("Tell the Astrologer 'Start the royal expedition.'", "task:actress_Vagner | ach:hidden_act_astro", "npc:npc_astrologer", "Lighthouse", "You get the Necklace and the Golden Angle for the portal.", avail: "phrase:@astrologer_last_0")),
 
             // ---------------- Ms Charm and Vagner ----------------
             // Her order, from her dialogue: earn her trust -> Fake Coins to Snake -> ask Snake about her Necklace -> tell her what he said
@@ -276,9 +288,15 @@ namespace GKQuestHelper
                 St("Give it to Ms Charm", "ach:parfume", "npc:npc_actress", "Dead Horse tavern", avail: "taskseen:actress_parfume")),
 
             G("song", "Ideal song", "Ms Charm", Base, A("ideal_song"), "taskseen:actress_story | taskseen:actor_wine_story | ach:ideal_song", "Ms Charm asks for a love story", null,
+                St("Trade Vagner a bottle of wine for a story", "task:actor_wine_story | task:actress_story | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:bottle_red_vine x1"),
+                St("Bring Vagner 10 Paper and 1 Ink", "task:actor_paper_ink | task:actress_story | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:paper_clean x10; item:ink:ink_jar x1"),
                 St("Get a gold-star love story for Ms Charm", "task:actress_story | ach:ideal_song", Desk, "Desk", "Written at the desk, like the Astrologer's books."),
-                St("Trade Vagner a bottle of wine for a story", "task:actor_wine_story | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:bottle_red_vine x1"),
-                St("Bring Vagner 10 Paper and 1 Ink", "task:actor_paper_ink | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", how: "item:paper_clean x10; item:ink:ink_jar x1"),
+                St("Repair the mill, so the Farmer lets Alisa go to the concert", "ach:fix_mill | item:alice_paper>=1 | task:actress_alisa | ach:ideal_song", Mill, "North of the farm", "The steps are in 'The Mill'.",
+                    avail: "item:calculation_for_mill_fix>=1", wait: "Needs the Astrologer's calculations: do 'The Mill' first"),
+                St("Get Alisa's Paper from the Farmer", "item:alice_paper>=1 | task:actress_alisa | ach:ideal_song", "npc:npc_farmer", "Farm", avail: "ach:fix_mill"),
+                St("Give Alisa's Paper to Ms Charm", "task:actress_alisa | ach:ideal_song", "npc:npc_actress", "Dead Horse tavern", "Use 'I got Alisa's papers.'"),
+                St("Get Aristocrat Papers from the Royal Services box for Ms Charm", "task:actress_aristocrat | ach:ideal_song", RoyalBox, "Royal Services box", "Then tell Ms Charm you have them."),
+                St("Ask Vagner to write Ms Charm a song", "taskseen:actor_song | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", "Use 'Ms Charm needs a song.'", avail: "phrase:@actor_song"),
                 St("Bring Vagner an infusion of fly agaric", "task:actor_song | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern"),
                 St("Meet Vagner at night on the sea cliffs near the Mountain Fort", "task:actor_meeting | ach:ideal_song", "zone:cliff", "Sea cliffs, at night", night: true),
                 St("Bring the song back to Ms Charm", "task:actress_song | ach:ideal_song", "npc:npc_actress", "Dead Horse tavern")),
@@ -291,8 +309,11 @@ namespace GKQuestHelper
                 St("Buy an Excellent fishing rod and a Lure with a gem from the Lighthouse keeper (his third tier)", "manual | ach:fish_goldfish", "npc:npc_light_keeper", "Lighthouse"),
                 St("Fish at night until a goldfish bites (about 5% a catch at night, 2% by day)", "ach:fish_goldfish", SeaFishing, "Sea fishing spot")),
 
-            G("mill", "The Mill", "Building", Base, A("fix_mill"), "item:calculation_for_mill_fix>=1 | ach:fix_mill", "once the Astrologer gives you the mill calculations", null,
-                St("Repair the mill north of the Farmer's house", "ach:fix_mill", Mill, "North of the farm", how: "craft:repair_mill")),
+            G("mill", "The Mill", "Building", Base, A("fix_mill"), "phrase:@miller_fix_mill | phrase:@astrologer_fix_mill | phrase:@astrologer_fix | item:calculation_for_mill_fix>=1 | ach:fix_mill", "once the Miller tells you about his broken mill", null,
+                St("Offer the Miller to help fix the mill", "phrase:@astrologer_fix_mill | phrase:@astrologer_fix | ach:fix_mill", "npc:npc_miller", "The Miller", "Use 'I'd like to help fix the Mill.'", avail: "phrase:@miller_fix_mill"),
+                St("Ask the Astrologer to do the calculations", "phrase:@astrologer_fix | item:calculation_for_mill_fix>=1 | ach:fix_mill", "npc:npc_astrologer", "Lighthouse", "Use 'I need you to do some calculations for the Mill.'", avail: "phrase:@astrologer_fix_mill"),
+                St("Get the calculations from the Astrologer", "item:calculation_for_mill_fix>=1 | ach:fix_mill", "npc:npc_astrologer", "Lighthouse", "Use 'Take the calculation.'", avail: "phrase:@astrologer_fix"),
+                St("Repair the mill north of the Farmer's house", "ach:fix_mill", Mill, "North of the farm", how: "craft:repair_mill", avail: "item:calculation_for_mill_fix>=1")),
 
             G("brothers", "Two brothers", "The Merchant", Base, A("hidden_merch_bish"), "taskseen:merchant_show | ach:hidden_merch_bish", "the Merchant gets his new position", null,
                 St("Help the Merchant attend the big ceremony", "task:merchant_show | ach:hidden_merch_bish", "npc:npc_merchant"),
@@ -554,9 +575,10 @@ namespace GKQuestHelper
             G("portal", "Back home", "The ending", Base, A("hidden_portal"), "ach:hidden_imyourfather & ach:hidden_act_astro & ach:hidden_merch_bish", "after the three big NPC stories",
                 "This is the main story's ending. Do it last. The guide keeps a copy of your save from before this, as an extra slot in the load menu.",
                 St("Ask Snake to help you find the six magical items", "task:player_items", "npc:npc_cultist", "Cellar"),
-                St("Craft the Spirit Laser from the six items", "task:player_gun | task:player_laser", ChurchDesk),
-                St("Get the Inquisitor to remove the guard from the portal", "task:inquisitor_guard", "npc:npc_inquisitor", "Witch Hill"),
-                St("Activate the portal on Witch Hill", "ach:hidden_portal", Portal, "Witch Hill", avail: "task:inquisitor_guard")),
+                St("Get the Inquisitor to remove the guards from Witch Hill", "task:inquisitor_guards", "npc:npc_inquisitor", "Witch Hill"),
+                St("Build the Spirit Laser from the six items at the Marble pedestal", "onetime:craft_emitter & onetime:craft_barrel | ach:hidden_portal", "marble_stand_active", "By the portal, Witch Hill",
+                    "The emitter takes the Mirror of Pride, Salty Fork and Eternal Burning Coal; the barrel takes the Necklace, Golden Angle and Endless Notebook.", avail: "true"),
+                St("Activate the portal on Witch Hill", "ach:hidden_portal", Portal, "Witch Hill", avail: "task:inquisitor_guards")),
         };
     }
 }
