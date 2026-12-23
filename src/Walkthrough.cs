@@ -255,13 +255,15 @@ namespace GKQuestHelper
             var goals = AchievementRoute.Goals;
             var active = Store.Data.ActiveGoal;
             Goal activeGoal = null;
-            var covered = new HashSet<string>();
+            // Alaric's blood supply: the game never marks it done, and "Beatrice and the blood" has its own step for it
+            var covered = new HashSet<string> { "s_ev_13_blood" };
 
             foreach (var g in goals)
             {
                 foreach (var st in g.Steps) foreach (var id in TaskIds(st.Done)) covered.Add(id);
                 bool done = IsDone(g, c);
                 bool open = !done && c.Eval(g.Unlock);
+                if (open) foreach (var kv in PartOf) if (g.Steps.Any(st => Names(st.Done, kv.Value))) covered.Add(kv.Key);
                 var e = ToEntry(g, c, s.Day, done, open);
                 s.Route.Add(e);
                 if (!open) continue;
@@ -335,6 +337,25 @@ namespace GKQuestHelper
             { "player_portal", "Needs the six magical items: the last part of the story" },
             { "player_laser", "Needs the six magical items: the last part of the story" },
         };
+
+        /// <summary>
+        /// Story tasks that finish together with a goal's step, though the step is tracked by something else (mostly its achievement).
+        /// While that goal is open they'd only repeat it, so they aren't listed again. From the game's dialogue scripts.
+        /// </summary>
+        static readonly Dictionary<string, string> PartOf = new Dictionary<string, string>
+        {
+            { "dlc_souls_s1", "task:dlc_souls_s2" }, { "dlc_souls_s3", "ach:dlc_souls_s_s_4_3" }, { "dlc_souls_s6_a_1", "ach:dlc_souls_s_s_6b_2" },
+            { "dlc_souls_s8_4", "ach:dlc_souls_s_s_16_1" }, { "dlc_souls_s12_1", "ach:dlc_souls_s_s_15" }, { "dlc_souls_s15", "ach:dlc_souls_s_s_16_1" },
+            { "dlc_souls_s19_2", "ach:dlc_souls_s_s_25" }, { "dlc_souls_s21_2", "ach:dlc_souls_s_s_22" }, { "dlc_souls_s23_2", "ach:dlc_souls_s_s_24" },
+            { "dlc_souls_s28_2", "ach:dlc_souls_s_s_34" }, { "dlc_souls_s29_1", "ach:dlc_souls_s_s_30" }, { "dlc_souls_s29_2", "ach:dlc_souls_s_s_31" }, { "dlc_souls_s29_3", "ach:dlc_souls_s_s_33" },
+            { "dlc_souls_s40_4", "ach:dlc_souls_s_s_41" }, { "dlc_souls_s45", "ach:dlc_souls_s_s_46" },
+            { "s_ev_5_find_the_vampire", "ach:dlc_refugees_s15_3" }, { "s_ev_13_lie", "ach:dlc_refugees_s15_3" }, { "s_ev_14_take_eye", "ach:dlc_refugees_city_1_fin" },
+            { "s_ev_26_3_teodoro_ask", "task:s_ev_26_1_take_eye" }, { "dlc_refugees_city_und_3", "ach:dlc_refugees_undertaker" },
+            { "snake_help", "task:snake_dark" }, { "snake_necronomicon", "ach:necronomicon" },
+        };
+
+        /// <summary>The condition mentions exactly this id ("ach:x" doesn't count for "ach:x_2").</summary>
+        static bool Names(string cond, string token) => (cond ?? "").Split('|', '&').Any(t => t.Trim() == token);
 
         static IEnumerable<string> TaskIds(string cond)
         {

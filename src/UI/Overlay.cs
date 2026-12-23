@@ -147,6 +147,7 @@ namespace GKQuestHelper
             float whereH = string.IsNullOrEmpty(where) ? 0 : Ledger.Height(where, tw, 12, FontStyle.Bold);
             // the how-to: the open lines first, a couple of finished ones for context
             var subs = e?.Subs ?? new List<Sub>();
+            if (subs.All(o => o.Done)) subs = new List<Sub>(); // you have it all: nothing left to explain
             var shownSubs = subs.Where(o => !o.Done).Take(7).ToList();
             int doneCount = subs.Count(x => x.Done);
             var nowSub = shownSubs.FirstOrDefault();
