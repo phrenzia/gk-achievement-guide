@@ -300,6 +300,7 @@ namespace GKQuestHelper
                 St("Get Aristocrat Papers from the Royal Services box for Ms Charm", "task:actress_aristocrat | ach:ideal_song", RoyalBox, "Royal Services box", "Then tell Ms Charm you have them."),
                 St("Ask Vagner to write Ms Charm a song", "taskseen:actor_song | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern", "Use 'Ms Charm needs a song.'", avail: "phrase:@actor_song"),
                 St("Bring Vagner an infusion of fly agaric", "task:actor_song | ach:ideal_song", "npc:npc_actor", "Dead Horse tavern"),
+                St("Go back to the Dead Horse later: Vagner has left his place there", "taskseen:actor_meeting | ach:ideal_song", "actors_fake_object|npc_actor", "Dead Horse tavern", "He needs time to write. When you look for him again, he asks you to meet him at night.", avail: "task:actor_song"),
                 St("Meet Vagner at night on the sea cliffs near the Mountain Fort", "task:actor_meeting | ach:ideal_song", "zone:cliff", "Sea cliffs, at night", night: true),
                 St("Bring the song back to Ms Charm", "task:actress_song | ach:ideal_song", "npc:npc_actress", "Dead Horse tavern")),
 

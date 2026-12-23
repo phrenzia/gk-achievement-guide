@@ -201,7 +201,7 @@ namespace GKQuestHelper
                 {
                     var pr = new Rect(ix + 10 + i * (pipW + 3), ty, pipW, 6);
                     Ledger.Fill(pr, Ledger.Outline);
-                    Ledger.Fill(new Rect(pr.x + 1, pr.y + 1, pr.width - 2, 4), i < s.ActiveStep ? Ledger.Good : i == s.ActiveStep ? Ledger.Title : Ledger.Hex("4A4A52"));
+                    Ledger.Fill(new Rect(pr.x + 1, pr.y + 1, pr.width - 2, 4), i == s.ActiveStep ? Ledger.Title : i < e.Steps.Count && e.Steps[i].Done ? Ledger.Good : Ledger.Hex("4A4A52"));
                 }
                 ty += 14;
             }

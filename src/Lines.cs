@@ -50,6 +50,11 @@ namespace GKQuestHelper
             return list;
         }
 
+        /// <summary>The line that finishes this step, when you have it right now and can pay what it costs.</summary>
+        public static Line Ready(GStep st, Ctx c) => For(st.Done, c).FirstOrDefault(l => IsOpen(l.Id, c) && CanPay(l) && (l.Rel <= 0 || Relation(l.Npc) < 0 || Relation(l.Npc) >= l.Rel));
+        /// <summary>The game has a talk that finishes this step (whether or not you have the line yet).</summary>
+        public static bool ByTalk(GStep st, Ctx c) => For(st.Done, c).Count > 0;
+
         /// <summary>
         /// The talk this step needs. direct = you have the line that finishes it; otherwise it is an earlier line that leads there.
         /// Null when no talk is known, or the way there is blocked by something other than a talk.
@@ -77,7 +82,7 @@ namespace GKQuestHelper
             return null;
         }
 
-        static bool CanPay(Line l)
+        public static bool CanPay(Line l)
         {
             try
             {

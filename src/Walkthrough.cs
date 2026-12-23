@@ -201,9 +201,64 @@ namespace GKQuestHelper
             // a step that is nothing but one of this goal's own achievements can't be behind you while you haven't earned it
             for (int i = 0; i < last; i++)
                 if ((g.Steps[i].Done ?? "").StartsWith("ach:") && g.Ach.Contains(g.Steps[i].Done.Substring(4)) && !StepDone(g, i, c)) return i;
+            // nor can a step whose task the game still has open: some goals hand out several tasks at once, done in any order
+            for (int i = 0; i < last; i++)
+                if (!StepDone(g, i, c) && Given(g.Steps[i], c)) return i;
             for (int i = last + 1; i < g.Steps.Length; i++)
                 if (!StepDone(g, i, c)) return i;
             return Math.Max(0, g.Steps.Length - 1);
+        }
+
+        /// <summary>The step finishes a task that the game has given you and that is still open.</summary>
+        static bool Given(GStep st, Ctx c)
+        {
+            var ids = TaskIds((st.Done ?? "").Split('|')[0]).ToList();
+            ids.AddRange(PartOf.Where(kv => Names(st.Done, kv.Value)).Select(kv => kv.Key));
+            return ids.Any(id => c.Eval("taskon:" + id));
+        }
+
+        /// <summary>
+        /// Later steps you could do right now even though the current one isn't finished: the game has given you their task, and
+        /// you have the line (and what it costs). Looks no further than a step that has you fetch something for a later one.
+        /// </summary>
+        static List<int> Alongside(Goal g, Ctx c, int cur, int today)
+        {
+            var list = new List<int>();
+            for (int i = cur; i < g.Steps.Length; i++)
+            {
+                var st = g.Steps[i];
+                if (StepDone(g, i, c)) continue;
+                if ((st.Done ?? "").Contains("item:")) break;
+                if (i == cur) continue;
+                bool talk = Lines.ByTalk(st, c);
+                if (talk ? Lines.Ready(st, c) == null : !Given(st, c) || NpcOf(st.Target) != null) continue;
+                if (!DoableNow(st, c, today) || HowSubs(st, c).Any(x => !x.Done) && talk) continue;
+                list.Add(i);
+            }
+            return list;
+        }
+
+        static bool DoableNow(GStep st, Ctx c, int today)
+        {
+            var now = WithTalk(st, c, out var needRel);
+            int sin = EffectiveSin(now);
+            return needRel == null && c.Eval(AvailOf(now)) && (sin <= 0 || Week.NextDayWithSin(today, sin) == today) && (!now.Night || IsNight());
+        }
+
+        /// <summary>
+        /// The step to show: the current one, unless it has to wait while another can be done, or another can only be done today.
+        /// </summary>
+        static int ShownStep(Goal g, Ctx c, int today, out List<int> more)
+        {
+            int cur = CurrentStep(g, c), shown = cur;
+            more = Alongside(g, c, cur, today);
+            if (more.Count == 0) return cur;
+            bool can = DoableNow(g.Steps[cur], c, today);
+            int timed = more.FindIndex(i => EffectiveSin(g.Steps[i]) > 0);
+            if (!can) shown = timed >= 0 ? more[timed] : more[0];
+            else if (timed >= 0 && EffectiveSin(g.Steps[cur]) <= 0) shown = more[timed];
+            if (shown != cur) { more.Remove(shown); if (can) more.Add(cur); }
+            return shown;
         }
 
         public static bool StepDone(Goal g, int i, Ctx c)
@@ -257,13 +312,21 @@ namespace GKQuestHelper
             Goal activeGoal = null;
             // Alaric's blood supply: the game never marks it done, and "Beatrice and the blood" has its own step for it
             var covered = new HashSet<string> { "s_ev_13_blood" };
+            HashSet<string> also = new HashSet<string>(), onShow = new HashSet<string>();
 
             foreach (var g in goals)
             {
-                foreach (var st in g.Steps) foreach (var id in TaskIds(st.Done)) covered.Add(id);
                 bool done = IsDone(g, c);
                 bool open = !done && c.Eval(g.Unlock);
-                if (open) foreach (var kv in PartOf) if (g.Steps.Any(st => Names(st.Done, kv.Value))) covered.Add(kv.Key);
+                // a goal that isn't open yet can't stand in for the task the game has already given you
+                if (open || done) foreach (var st in g.Steps) covered.UnionWith(TasksOf(st));
+                if (open)
+                {
+                    // one goal shows one step: other steps of it that can be done now are listed as the game's own tasks
+                    int shown = ShownStep(g, c, s.Day, out var more);
+                    foreach (int i in more) also.UnionWith(TasksOf(g.Steps[i]));
+                    onShow.UnionWith(TasksOf(g.Steps[shown]));
+                }
                 var e = ToEntry(g, c, s.Day, done, open);
                 s.Route.Add(e);
                 if (!open) continue;
@@ -279,11 +342,13 @@ namespace GKQuestHelper
                 s.Active = s.DoNext.First(e => e.Id == "g_" + activeGoal.Id);
                 s.ActiveGoal = activeGoal;
                 _lastActive = activeGoal.Id;
-                s.ActiveStep = CurrentStep(activeGoal, c);
+                s.ActiveStep = ShownStep(activeGoal, c, s.Day, out _);
             }
             // the goal you're on goes first; a visitor who is only here today next; then route order
             s.DoNext = s.DoNext.OrderByDescending(e => e == s.Active).ThenByDescending(e => e.Urgent).ToList();
 
+            also.ExceptWith(onShow);
+            covered.ExceptWith(also);
             // story tasks the game has given you that no goal covers yet: they move the story on, which opens goals
             foreach (var q in s.Quests.Where(q => q.Kind == EntryKind.NpcTask))
             {
@@ -357,6 +422,8 @@ namespace GKQuestHelper
         /// <summary>The condition mentions exactly this id ("ach:x" doesn't count for "ach:x_2").</summary>
         static bool Names(string cond, string token) => (cond ?? "").Split('|', '&').Any(t => t.Trim() == token);
 
+        static IEnumerable<string> TasksOf(GStep st) => TaskIds(st.Done).Concat(PartOf.Where(kv => Names(st.Done, kv.Value)).Select(kv => kv.Key));
+
         static IEnumerable<string> TaskIds(string cond)
         {
             if (string.IsNullOrEmpty(cond)) yield break;
@@ -413,7 +480,8 @@ namespace GKQuestHelper
 
         static Entry ToEntry(Goal g, Ctx c, int today, bool done, bool open)
         {
-            int cur = done ? g.Steps.Length : CurrentStep(g, c);
+            int first = done ? g.Steps.Length : CurrentStep(g, c);
+            int cur = done || !open ? first : ShownStep(g, c, today, out _); // the step to show; "first" is the first one not finished
             var e = new Entry
             {
                 Id = "g_" + g.Id,
@@ -427,7 +495,7 @@ namespace GKQuestHelper
             for (int i = 0; i < g.Steps.Length; i++)
             {
                 var st = g.Steps[i];
-                bool sd = done || i < cur || (i > cur && StepDone(g, i, c));
+                bool sd = done || i < first || (i > first && StepDone(g, i, c));
                 var text = Live(st.Text, out var liveNpc);
                 var det = Live(st.Detail, out var liveNpc2);
                 var step = new Step(text, sd) { Detail = sd ? null : Where(st, today), NpcId = NpcOf(st.Target) ?? liveNpc ?? liveNpc2 };
@@ -460,9 +528,9 @@ namespace GKQuestHelper
             e.StepText = now == null ? "" : Live(now.Text, out liveA);
             e.StepDetail = now == null ? null : Live(now.Detail, out liveB);
             // plan ahead: the next step, when it needs a certain day or the night (e.g. gather now, hand in on Snake's day)
-            if (now != null && cur + 1 < g.Steps.Length)
+            if (now != null && (cur != first || cur + 1 < g.Steps.Length))
             {
-                var nx = g.Steps[cur + 1];
+                var nx = g.Steps[cur != first ? first : cur + 1];
                 var nxWhere = Where(nx, today);
                 if (nx.Night || nx.Sin > 0 || (NpcOf(nx.Target) is string nn && Schedule.IsWeeklyVisitor(nn)))
                     e.StepDetail = (string.IsNullOrEmpty(e.StepDetail) ? "" : e.StepDetail + "\n") + "Then: " + Live(nx.Text, out _) + (nxWhere != null ? " (" + nxWhere + ")" : "");
