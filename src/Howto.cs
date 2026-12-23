@@ -354,7 +354,7 @@ namespace GKQuestHelper
                         Done = stock > 0,
                     });
                     int pct = (int)Math.Floor((bar?.GetParam("tavern_reputation") ?? 0f) * 100f);
-                    subs.Add(new Sub { Text = "Earn " + want + " reputation stars (" + have + "/" + want + ", next one " + pct + "% full)", Detail = "Only the number of drinks sold counts: around 110 for each star at a small tavern, about 6 days of sales. Bronze beer fills the bar as fast as gold, so sell the cheap ones and keep the good ones for events." });
+                    subs.Add(new Sub { Text = "Earn " + want + " reputation stars (" + have + "/" + want + ", next one " + pct + "% full)", Detail = "Only the number of drinks sold from the cellar counts: about " + Tavern.DrinksPerStar(Tavern.Quality()) + " for each star at your tavern's quality. Bronze beer fills the bar as fast as gold, so sell the cheap ones there and give Yorick the good ones for events." });
                 }
             }
             foreach (var n in c.needs)

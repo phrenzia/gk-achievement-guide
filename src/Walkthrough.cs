@@ -469,6 +469,7 @@ namespace GKQuestHelper
                         subs.AddRange(Howto.ForItem(body.Trim(), n));
                     }
                     else if (p.StartsWith("build:")) subs.AddRange(Howto.ForBuilding(p.Substring(6).Trim()));
+                    else if (p.StartsWith("party:")) subs.AddRange(Tavern.Stock(p.Substring(6).Trim()));
                     else if (p.StartsWith("event:")) subs.AddRange(Howto.ForEvent(p.Substring(6).Trim()));
                     else if (p.StartsWith("craft:")) subs.AddRange(Howto.ForCraft(p.Substring(6).Trim()));
                     else if (p.StartsWith("tech:")) subs.AddRange(Howto.ForTech(GameBalance.me.GetDataOrNull<TechDefinition>(p.Substring(5).Trim())));

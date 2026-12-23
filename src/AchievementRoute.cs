@@ -327,12 +327,12 @@ namespace GKQuestHelper
 
             // ---------------- Stranger Sins: the tavern ----------------
             G("ss_events", "First events", "Your own tavern", SS, A("dlc_stories_first_alcoparty", "dlc_stories_first_stand_up", "dlc_stories_first_sharmel_song", "dlc_stories_first_rat_race"), "ach:dlc_stories_barman", "after your bartender is set up", null,
-                St("Throw a Graveyard Fest (alco-party) in your tavern", "ach:dlc_stories_first_alcoparty", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_alcofest"),
-                St("Put on a Comedy Show", "ach:dlc_stories_first_stand_up", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_stand_up",
+                St("Throw a Graveyard Fest in your tavern", "ach:dlc_stories_first_alcoparty", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_alcofest"),
+                St("Hold a Comedy standup", "ach:dlc_stories_first_stand_up", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_stand_up",
                     avail: "craft:players_tavern_builddesk::tavern_stand_up", wait: "Opens when the Lighthouse keeper agrees to perform (artifact 5, the lock pick)"),
-                St("Hold a concert with Ms Charm", "ach:dlc_stories_first_sharmel_song", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_sharmel_song",
+                St("Hold Ms. Charm's song", "ach:dlc_stories_first_sharmel_song", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_sharmel_song",
                     avail: "craft:players_tavern_builddesk::tavern_sharmel_song", wait: "Opens when Ms Charm agrees to sing (artifact 7, the dagger)"),
-                St("Organise a rat race", "ach:dlc_stories_first_rat_race", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_rat_race",
+                St("Hold Rat races", "ach:dlc_stories_first_rat_race", MyTavern, "Your tavern, the Talking skull", how: "event:players_tavern_builddesk::tavern_rat_race",
                     avail: "craft:players_tavern_builddesk::tavern_rat_race", wait: "Opens when Snake asks for one (artifact 10, the amulet)")),
 
             G("ss_quality", "Tavern quality 20 / 40 / 80", "Your own tavern", SS, A("dlc_stories_tavern_q_20", "dlc_stories_tavern_q_40", "dlc_stories_tavern_q_80"), "ach:dlc_stories_build_tavern", "after the tavern is built", null,
@@ -365,7 +365,7 @@ namespace GKQuestHelper
                 St("Ask the Miller for his lockpicks", "taskseen:dlc_stories_miller_territory", "npc:npc_miller", "The mill", "He'll trade them for his stolen Comedy Show invitation.", avail: "true"),
                 St("Search the three spots around the Miller's home and the mill", "task:dlc_stories_miller_territory", "tr_quest_6_empty_obj", "Around the mill", "Search until the Beekeeper turns up with a fishing hook."),
                 St("Ask the Lighthouse keeper about the invitation", "task:dlc_stories_lighthouse_keeper", "npc:npc_light_keeper", "Lighthouse"),
-                St("Hold a Comedy Show in your tavern so the Lighthouse keeper can perform", "task:dlc_stories_comic_show", MyTavern, "Your tavern, the Talking skull",
+                St("Hold a Comedy standup in your tavern so the Lighthouse keeper can perform", "task:dlc_stories_comic_show", MyTavern, "Your tavern, the Talking skull",
                     "The drum set comes with the show: there is nothing to build for it. Afterwards he gives you the Miller's invitation.", how: "event:players_tavern_builddesk::tavern_stand_up"),
                 St("Bring the invitation to the Miller: he gives you the lockpicks", "task:dlc_stories_miller_invitation | task:dlc_stories_ancient_lock", "npc:npc_miller", "The mill")),
 
@@ -449,12 +449,17 @@ namespace GKQuestHelper
                 St("Take a brick from the Church", "item:tr_brick>=1", "tr_quest_19_empty_obj", "Church")),
 
             G("ss_best", "Excellent events", "Your own tavern", SS, A("dlc_stories_good_alcoparty", "dlc_stories_good_stand_up", "dlc_stories_good_sharmel_song", "dlc_stories_good_rat_race", "dlc_stories_15_events"), "ach:dlc_stories_first_alcoparty", "after your first events",
-                "Tip: save while asleep with everything stocked, run one event, then reload for the next.",
-                St("Stock the bar with gold-star goods and hold an excellent party", "ach:dlc_stories_good_alcoparty", MyTavern, null, null, how: "item:cup_beer:3 x100; item:bottle_red_vine:3 x100"),
-                St("Hold an excellent comedy show", "ach:dlc_stories_good_stand_up", MyTavern, null, null, how: "item:cup_beer:3 x100; item:snack:onion_ring:3 x60"),
-                St("Hold an excellent rat race", "ach:dlc_stories_good_rat_race", MyTavern, null, null, how: "item:cup_beer:3 x100; item:snack:onion_ring:3 x60"),
-                St("Hold an excellent concert", "ach:dlc_stories_good_sharmel_song", MyTavern, null, "Plus 40 pasta.", how: "item:bottle_red_vine:3 x100; item:meal:burger:3 x60"),
-                St("Hold 15 events in total", "ach:dlc_stories_15_events", MyTavern)),
+                "Events only sell what Yorick behind the bar holds himself. Drinks on the cellar's racks and pallets go to everyday sales, which fill the reputation stars.",
+                St("Hold an excellent Graveyard Fest", "ach:dlc_stories_good_alcoparty", MyTavern, "Your tavern, the Talking skull",
+                    "Fill Yorick's inventory first, then start it at the build desk in the tavern.", how: "party:alcofest; event:players_tavern_builddesk::tavern_alcofest"),
+                St("Hold an excellent Comedy standup", "ach:dlc_stories_good_stand_up", MyTavern, "Your tavern, the Talking skull",
+                    "Fill Yorick's inventory first, then start it at the build desk in the tavern.", how: "party:stand_up; event:players_tavern_builddesk::tavern_stand_up"),
+                St("Hold excellent Rat races", "ach:dlc_stories_good_rat_race", MyTavern, "Your tavern, the Talking skull",
+                    "Fill Yorick's inventory first, then start it at the build desk in the tavern.", how: "party:rat_race; event:players_tavern_builddesk::tavern_rat_race"),
+                St("Hold an excellent Ms. Charm's song", "ach:dlc_stories_good_sharmel_song", MyTavern, "Your tavern, the Talking skull",
+                    "Fill Yorick's inventory first, then start it at the build desk in the tavern.", how: "party:sharmel_song; event:players_tavern_builddesk::tavern_sharmel_song"),
+                St("Hold 15 events in total: Graveyard Fests are the cheapest", "ach:dlc_stories_15_events", MyTavern, "Your tavern, the Talking skull",
+                    "Any event counts, even with nothing to sell, so keep the good goods for the excellent ones.", how: "event:players_tavern_builddesk::tavern_alcofest")),
 
             // ---------------- Game of Crone: the vampire ----------------
             G("gc_vampire", "The vampire", "The vampire", GC, A("dlc_refugees_s5", "dlc_refugees_s10", "dlc_refugees_s12"), "taskseen:s_ev_5_find_the_vampire | ach:dlc_refugees_s5", "the villagers start talking about a vampire", null,
