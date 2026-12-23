@@ -16,7 +16,11 @@ namespace GKQuestHelper
         public int Page;
         public Rect LastRect; // in virtual units, for mouse-over checks
         bool _drag;
-        public bool Holding => _pressed || _drag; // the title is held: the panel keeps the mouse until it is let go
+        public bool Holding => _pressed || _drag || _barHeld; // the title is held: the panel keeps the mouse until it is let go
+        const int MaxRows = 5;    // "You can also do now": rows on show, the wheel reaches the rest
+        int _first;               // first row on show
+        float _wheel;             // part of a wheel step, for touchpads
+        bool _barHeld;            // the list's scrollbar is being dragged
         string _tip;
         float _room = 9999; // tallest the panel may be here
         bool _pressed;           // the title is held down, but the mouse hasn't moved far enough to count as a drag yet
@@ -39,7 +43,7 @@ namespace GKQuestHelper
 
         public void Draw(Snapshot s, Plugin p)
         {
-            if (_pressed && Event.current.type == EventType.Layout && !Input.GetMouseButton(0)) _pressed = _drag = false; // let go while the panel was hidden
+            if (Holding && Event.current.type == EventType.Layout && !Input.GetMouseButton(0)) _pressed = _drag = _barHeld = false; // let go while the panel was hidden
             // stay on the screen, also after switching to a smaller resolution
             float sw = Screen.width / p.UiScale, sh = Screen.height / p.UiScale;
             float x = Mathf.Clamp(p.CfgX.Value, 0, Mathf.Max(0, sw - W)), y = Mathf.Clamp(p.PanelY, 0, Mathf.Max(0, sh - 60));
@@ -153,15 +157,17 @@ namespace GKQuestHelper
             var nowSub = shownSubs.FirstOrDefault();
             float subDetH = nowSub == null || string.IsNullOrEmpty(nowSub.Detail) ? 0 : Mathf.Min(Ledger.Height(nowSub.Detail, tw - 10, 11), 64);
             float SubsH() => subs.Count == 0 ? 0 : 20 + shownSubs.Count * 19 + (doneCount > 0 ? 17 : 0) + (subDetH > 0 ? subDetH + 6 : 0) + 6;
-            var others = s.DoNext.Where(o => o != e).Take(4).ToList();
+            var others = s.DoNext.Where(o => o != e).ToList();
+            int rows = Math.Min(MaxRows, others.Count);
             float Card() => e == null ? 48 : 10 + 16 + 4 + titleH + 8 + (g != null ? 14 : 0) + stepH + 6 + (detH > 0 ? detH + 6 : 0) + (whereH > 0 ? whereH + 6 : 0) + SubsH() + 4 + 28 + 10;
             float waitH = s.Waiting.Count > 0 ? 22 : 0;
-            float H() => pad + 30 + 6 + Card() + (others.Count > 0 ? 10 + 20 + others.Count * 24 : 0) + waitH + 24 + pad;
-            // on a short screen, list fewer extras instead of running off the bottom (the journal has them all)
-            while (H() > _room && others.Count > 0) others.RemoveAt(others.Count - 1);
+            float H() => pad + 30 + 6 + Card() + (rows > 0 ? 10 + 20 + rows * 24 : 0) + waitH + 24 + pad;
+            // on a short screen, show fewer rows at a time instead of running off the bottom (the list scrolls)
+            while (H() > _room && rows > 2) rows--;
             while (H() > _room && shownSubs.Count > 1) shownSubs.RemoveAt(shownSubs.Count - 1);
             if (H() > _room) subDetH = 0;
             if (H() > _room) detH = 0;
+            while (H() > _room && rows > 1) rows--;
             float card = Card(), h = H();
             var win = new Rect(x, y, W, h);
             Ledger.Window(win);
@@ -277,16 +283,17 @@ namespace GKQuestHelper
             if (others.Count > 0)
             {
                 cy += 10;
-                Ledger.Label(new Rect(ix + 2, cy, iw, 20), "You can also do now", 13, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
+                Ledger.Label(new Rect(ix + 2, cy, iw, 20), "You can also do now" + (others.Count > rows ? " (" + others.Count + ")" : ""), 13, Ledger.Title, FontStyle.Bold, TextAnchor.MiddleLeft);
                 cy += 20;
-                foreach (var o in others)
+                float listW = ScrollRows(new Rect(ix, cy, iw, rows * 24 - 2), others.Count, rows);
+                foreach (var o in others.Skip(_first).Take(rows))
                 {
-                    var rr = new Rect(ix, cy, iw, 22);
+                    var rr = new Rect(ix, cy, listW, 22);
                     bool hov = rr.Contains(Event.current.mousePosition);
                     if (hov) Ledger.Fill(rr, new Color(1, 1, 1, 0.05f));
                     float bw = Ledger.TextW(o.Badge, 11, FontStyle.Bold) + 14;
-                    Ledger.Chip(ix + iw - bw - 2, cy + 11 - Ledger.ChipH(11) / 2, o.Badge, o.Urgent ? Ledger.Red : Ledger.Hex("3A3B44"), 11);
-                    Ledger.Marquee(new Rect(ix + 4, cy, iw - bw - 12, 22), o.Title + ": " + o.Sub, 13, o.Urgent ? Ledger.Yellow : Ledger.Text, FontStyle.Normal, hov, "o:" + o.Id, TextAnchor.MiddleLeft);
+                    Ledger.Chip(ix + listW - bw - 2, cy + 11 - Ledger.ChipH(11) / 2, o.Badge, o.Urgent ? Ledger.Red : Ledger.Hex("3A3B44"), 11);
+                    Ledger.Marquee(new Rect(ix + 4, cy, listW - bw - 12, 22), o.Title + ": " + o.Sub, 13, o.Urgent ? Ledger.Yellow : Ledger.Text, FontStyle.Normal, hov, "o:" + o.Id, TextAnchor.MiddleLeft);
                     if (Ledger.Click(rr) > 0)
                     {
                         if (o.Id.StartsWith("g_")) { Store.Data.ActiveGoal = o.Id.Substring(2); Store.MarkDirty(); p.SetGuide(Plugin.ActiveGuideId); p.RefreshSoon(); }
@@ -305,6 +312,32 @@ namespace GKQuestHelper
             }
             Ledger.Label(new Rect(ix + 2, y + h - pad - 20, iw - 4, 18), p.CfgJournalKey.Value + " journal  -  " + p.CfgGuideKey.Value + " trail  -  " + p.CfgFoldKey.Value + " hide", 11, Ledger.Text2, FontStyle.Normal, TextAnchor.MiddleLeft);
             return y + h;
+        }
+
+        /// <summary>Wheel and scrollbar for a list that shows whole rows. Sets the first row on show and returns the width left for the rows.</summary>
+        float ScrollRows(Rect area, int total, int shown)
+        {
+            int last = Math.Max(0, total - shown);
+            _first = Mathf.Clamp(_first, 0, last);
+            if (last == 0) { _barHeld = false; return area.width; }
+            var ev = Event.current;
+            if (ev.type == EventType.ScrollWheel && area.Contains(ev.mousePosition))
+            {
+                if (_wheel * ev.delta.y < 0) _wheel = 0; // turned the other way
+                _wheel += ev.delta.y / 3f;              // one notch is 3
+                int by = Mathf.Abs(ev.delta.y) >= 3f ? Math.Sign(ev.delta.y) : (int)_wheel;
+                if (by != 0) { _first = Mathf.Clamp(_first + by, 0, last); _wheel = 0; }
+                ev.Use();
+            }
+            const float barW = 8;
+            var track = new Rect(area.xMax - barW, area.y, barW, area.height);
+            float thumbH = Mathf.Max(18, track.height * shown / total);
+            if (ev.type == EventType.MouseDown && ev.button == 0 && track.Contains(ev.mousePosition)) { _barHeld = true; ev.Use(); }
+            if (_barHeld) _first = Mathf.Clamp(Mathf.RoundToInt((ev.mousePosition.y - track.y - thumbH / 2f) / (track.height - thumbH) * last), 0, last);
+            var thumb = new Rect(track.x, track.y + (track.height - thumbH) * _first / last, barW, thumbH);
+            Ledger.Fill(track, Ledger.Outline);
+            Ledger.Fill(new Rect(thumb.x + 1, thumb.y + 1, barW - 2, thumbH - 2), _barHeld || track.Contains(ev.mousePosition) ? Ledger.Yellow : Ledger.Title);
+            return area.width - barW - 4;
         }
 
         public static bool CanTrack(Entry e) => e != null && !e.NoWalk && (!string.IsNullOrEmpty(e.TargetCustomTag) || !string.IsNullOrEmpty(e.TargetObjId) || e.Targets.Count > 0);
