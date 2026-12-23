@@ -206,6 +206,7 @@ namespace GKQuestHelper
                     GameArt.RefK = 1080f / Journal.VH;
                     try { _journal.Draw(Snap, this); }
                     finally { GameArt.TextBoost = 1f; GameArt.RefK = 0f; }
+                    if (Event.current.type == EventType.MouseDown) Event.current.Use(); // a click on a blank part must not reach the mod buttons underneath
                     return;
                 }
 
