@@ -14,12 +14,13 @@ namespace GKQuestHelper
         const string Mark = "-before-";
         const int Keep = 10;
 
-        // goal id, and the condition that says the choice is behind you (from then on its copy is left alone)
+        // goal id, the condition that says the choice is behind you (from then on its copy is left alone),
+        // and optionally when to start copying, for a choice that can come straight after its goal opens
         static readonly string[][] Risky =
         {
             new[] { "betray", "phrase:@inquisitor_evidence | ach:betray_gerry" },
             new[] { "gc_golems", "ach:dlc_refugees_s28 | ach:dlc_refugees_s37" },
-            new[] { "gc_ending", "ach:dlc_refugees_s40 | taskseen:dlc_refugees_s_ev_61_koukol" },
+            new[] { "gc_ending", "ach:dlc_refugees_s40 | taskseen:dlc_refugees_s_ev_61_koukol", "taskseen:s_ev_33_ask_chain" },
             new[] { "bss_smiler", "task:dlc_souls_s44 | ach:dlc_souls_s_s_46" },
             new[] { "portal", "ach:hidden_portal" },
         };
@@ -46,7 +47,7 @@ namespace GKQuestHelper
                 foreach (var r in Risky)
                 {
                     var g = AchievementRoute.Goals.FirstOrDefault(x => x.Id == r[0]);
-                    if (g == null || !c.Eval(g.Unlock) || c.Eval(r[1])) continue;
+                    if (g == null || !c.Eval(r.Length > 2 ? r[2] : g.Unlock) || c.Eval(r[1])) continue;
                     CopySlot(slot, slot + Mark + r[0], "Before: " + g.Title, dat, info);
                 }
             }
