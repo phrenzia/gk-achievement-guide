@@ -651,16 +651,17 @@ namespace GKQuestHelper
 
             // ---------------- the ending: last ----------------
             G("portal", "Back home", "The ending", Base, A("hidden_portal"), "ach:hidden_imyourfather & ach:hidden_act_astro & ach:hidden_merch_bish", "after the three big NPC stories",
-                "This is the main story's ending. Do it last. The guide keeps a copy of your save from before this, as an extra slot in the load menu.",
+                "This is the main story's ending: credits, then the main menu. The game doesn't save there, so you can load your save afterwards and keep playing. The guide also keeps a copy of your save from before this, as an extra slot in the load menu.",
                 St("Ask Snake to help you find the six magical items", "task:player_items", "npc:npc_cultist", "Cellar"),
                 St("Get the Inquisitor to remove the guards from Witch Hill", "task:inquisitor_guards", "npc:npc_inquisitor", "Witch Hill"),
                 St("Get the Mirror of Pride from the Bishop", "item:mirror_of_pride>=1 | said:@bishop_magic_100 | onetime:craft_emitter", "npc:npc_bishop", "Church", "'I'm looking for a certain mirror...', then 'Take the Mirror of Pride.' (relationship 100).", avail: "phrase:@bishop_magic_item"),
                 St("Get the Salty Fork from the Merchant", "item:fork_salty>=1 | said:@merchant_magic_100 | onetime:craft_emitter", "npc:npc_merchant", null, "'I'm looking for a Salty Fork.', then 'Take the Salty Fork.' (relationship 100).", avail: "phrase:@merchant_magic_item"),
                 St("Get the Eternal Burning Coal from the Inquisitor", "item:eternal_burning_coil>=1 | said:@inquisitor_magic_100 | onetime:craft_emitter", "npc:npc_inquisitor", "Witch Hill", "'I'm looking for an Eternal Burning Coal.', then take it (relationship 100).", avail: "phrase:@inquisitor_magic_item"),
                 St("Get the Endless Notebook from Snake", "item:endless_book>=1 | said:@snake_magic_100 | onetime:craft_barrel", "npc:npc_cultist", "Church Cellar", "'I need your Endless Notebook.', then take it (relationship 100).", avail: "phrase:@snake_magic_item"),
-                St("Build the Spirit Laser from the six items at the Marble pedestal", "onetime:craft_emitter & onetime:craft_barrel | ach:hidden_portal", "marble_stand_active", "By the portal, Witch Hill",
-                    "The emitter takes the Mirror of Pride, Salty Fork and Eternal Burning Coal; the barrel takes the Necklace, Golden Angle and Endless Notebook.", avail: "true"),
-                St("Activate the portal on Witch Hill", "ach:hidden_portal", Portal, "Witch Hill", avail: "task:inquisitor_guards")),
+                St("Build the first part of the Spirit Laser at the Marble pedestal", "onetime:craft_emitter | onetime:craft_barrel | ach:hidden_portal", "marble_stand_active", "By the portal, Witch Hill",
+                    "The emitter takes the Mirror of Pride, Salty Fork and Eternal Burning Coal; the barrel takes the Necklace, Golden Angle and Endless Notebook. Build only one of them for now.", avail: "true"),
+                St("Save your game, then build the second part: the ending starts by itself", "ach:hidden_portal", "marble_stand_active", "By the portal, Witch Hill",
+                    "Anything you did since your last save is lost when the credits roll. To keep playing, load your save afterwards.", avail: "onetime:craft_emitter | onetime:craft_barrel")),
         };
     }
 }
